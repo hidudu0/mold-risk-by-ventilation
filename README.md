@@ -39,6 +39,7 @@ macOS에서 확인했다. 아래는 저장소 폴더 안에서 실행한다.
 ```bash
 # 1. Python 환경 (한 번만)
 python3 -m venv .venv
+.venv/bin/pip install --upgrade pip      # macOS 기본 Python의 pip는 오래돼서 bleak 설치가 실패함
 .venv/bin/pip install -r requirements.txt
 
 # 2. 보드 수신 (터미널 1) - Ctrl+C로 종료
@@ -76,8 +77,8 @@ python3 -m venv .venv
 
 | 파일 | 하는 일 |
 |---|---|
-| `FoV_project.ino` | ESP32 펌웨어. SCD41 2개를 5초마다 읽어 BLE로 JSON 한 줄 전송. 4대 모두 같은 펌웨어 |
-| `sketch.yaml` | arduino-cli 보드 종류와 포트 |
+| `firmware/firmware.ino` | ESP32 펌웨어. SCD41 2개를 5초마다 읽어 BLE로 JSON 한 줄 전송. 4대 모두 같은 펌웨어 |
+| `firmware/sketch.yaml` | arduino-cli 보드 종류와 포트 |
 | `receive.py` | 모든 `FoV-*` 보드에 동시에 BLE 연결, `data/raw_<시각>.csv`에 저장 |
 | `dashboard.py`, `dashboard.html` | 웹 대시보드. CSV를 읽어 5초마다 갱신. `vendor/`의 uPlot 사용(인터넷 불필요) |
 | `blender_live.py` | Blender에서 방 + 안개(OpenVDB) + 센서 공. 5초마다 새 값, 그 사이는 부드럽게 전환 |
@@ -143,10 +144,10 @@ SCD41은 I2C 주소가 0x62로 고정이라 한 버스에 하나만 달 수 있�
 
 ```bash
 ls /dev/cu.usb*                        # 포트 확인 (예: /dev/cu.usbserial-310)
-arduino-cli compile --upload -p /dev/cu.usbserial-310
+arduino-cli compile --upload firmware -p /dev/cu.usbserial-310
 ```
 
-`sketch.yaml`의 `default_port`가 맞으면 `-p`는 빼도 된다. 데이터 전송이 되는 USB 케이블을 써야 한다. 충전 전용 케이블은 포트가 안 잡힌다.
+`firmware/sketch.yaml`의 `default_port`가 맞으면 `-p`는 빼도 된다. 데이터 전송이 되는 USB 케이블을 써야 한다. 충전 전용 케이블은 포트가 안 잡힌다.
 
 시리얼로 값 확인:
 
@@ -163,7 +164,7 @@ ET=$(ls -d ~/Library/Arduino15/packages/esp32/tools/esptool_py/*/ | tail -1)
 "$ET/esptool" --port /dev/cu.usbserial-310 read-mac
 ```
 
-나온 MAC을 대문자로 `FoV_project.ino`의 `MACS[]`에 넣고 업로드한다. 표에 없는 보드는 `FoV-<MAC 끝 4자리>`로 나온다.
+나온 MAC을 대문자로 `firmware/firmware.ino`의 `MACS[]`에 넣고 업로드한다. 표에 없는 보드는 `FoV-<MAC 끝 4자리>`로 나온다.
 
 </details>
 
@@ -261,6 +262,16 @@ ParaView: `File > Open > out/field.pvd` → `Slice`(법선 Z, 높이 1.1 또는 
 - **처음 켠 SCD41의 CO₂가 높게 나왔다** (1400~1500 ppm). 데이터시트는 조립 직후 정확도가 일시적으로 떨어질 수 있고 5일 뒤 보정으로 회복된다고 한다.
 
 </details>
+
+## 저장소 밖에서 넘겨받을 것
+
+이 저장소에 없는 것들이다. 넘겨줄 때 같이 챙긴다.
+
+- **보드 4대와 SCD41 센서, 데이터 전송용 USB 케이블.** 보드에 FoV-1~4 번호 스티커.
+- **저장소 접근 권한.** 비공개 저장소라 협업자 초대가 필요하다.
+- **Mac.** macOS에서만 확인했다. Windows는 Blender 경로, 시리얼 포트 이름(`COM3` 등), Bluetooth 권한 설정이 다르다.
+- **수신은 Mac 한 대에서만.** 보드 하나는 BLE 연결을 하나만 받는다. 두 사람이 동시에 `receive.py`를 켜면 먼저 붙은 쪽만 데이터를 받는다.
+- **측정 원본(`data/`).** 저장소에 올리지 않았다. 지금까지는 FoV-4 테스트 기록뿐이다.
 
 ## 다음 할 일
 
