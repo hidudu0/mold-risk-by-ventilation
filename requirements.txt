@@ -1,0 +1,5 @@
+# Python 3.9+ (tested 3.9.6 on macOS). Blender 5.2 brings its own Python with numpy + openvdb.
+bleak==1.1.1
+pyserial==3.5
+numpy==2.0.2
+scipy==1.13.1

@@ -1,0 +1,50 @@
+{
+  "_note": "Room size and table measured from the cleaned Polycam scan (scan/room_clean.glb via scan_fix.py, 2026-11-10): x=가로 4.52, y=세로 3.20, z=높이 2.99 m (tape: 4.5 x 2.9 x 2.9). Corner = 0,0,0, Z up. Blender shows a simplified room (planes + table); add \"scan\": \"scan/room_clean.glb\" to show the scan instead. Board x/y/label are still PLACEHOLDERS. target T/RH is a team decision, not from a standard.",
+  "room": {
+    "x": 4.52,
+    "y": 3.2,
+    "z": 2.99
+  },
+  "heights": {
+    "lo": 1.1,
+    "hi": 2.0
+  },
+  "boards": {
+    "FoV-1": {
+      "label": "창문",
+      "x": 0.3,
+      "y": 1.45
+    },
+    "FoV-2": {
+      "label": "출입문",
+      "x": 4.2,
+      "y": 0.3
+    },
+    "FoV-3": {
+      "label": "냉난방기",
+      "x": 4.2,
+      "y": 2.6
+    },
+    "FoV-4": {
+      "label": "중앙",
+      "x": 2.25,
+      "y": 1.45
+    }
+  },
+  "step_s": 60,
+  "grid_m": 0.2,
+  "method": "idw",
+  "idw_power": 2,
+  "target": {
+    "T": 23.0,
+    "RH": 50.0,
+    "tol_T": 1.0
+  },
+  "table": {
+    "x0": 0.05,
+    "x1": 3.1,
+    "y0": 1.1,
+    "y1": 2.28,
+    "top": 0.8
+  }
+}
