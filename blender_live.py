@@ -33,7 +33,7 @@ def _here():
 HERE = _here()
 sys.path.insert(0, str(HERE))
 from dashboard import Tail  # noqa: E402  (stdlib only)
-from process import interp, sensors  # noqa: E402  (numpy only)
+from process import barriers, dist, interp, sensors  # noqa: E402  (numpy only)
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
@@ -64,7 +64,7 @@ IDS, LABELS, P = sensors(cfg)
 DIMS = [int(round(cfg["room"][a] / FOG_M)) + 1 for a in "xyz"]
 _X, _Y, _Z = np.meshgrid(*[np.arange(n) * FOG_M for n in DIMS], indexing="ij")  # [x][y][z] = VDB order
 Q = np.stack([_X.ravel(), _Y.ravel(), _Z.ravel()], 1)
-DIST = np.linalg.norm(Q[:, None] - P[None], axis=2)  # voxel -> sensor (m)
+DIST = dist(Q, P, barriers(cfg))  # voxel -> sensor (m), over the partition rather than through it
 
 
 def lin(h):
@@ -234,6 +234,30 @@ def unlit(name, hexcol, strength=0.8):
     return m
 
 
+FIXTURE_LOOK = {"glass": ("#cfe3ea", 0.25), "mirror": ("#b7c1c7", 1.0)}  # sRGB, opacity
+
+
+def fixture_material(kind):
+    """Unlit, so it reads the same as the scan; glass is mostly see-through so the fog behind it shows."""
+    hexcol, alpha = FIXTURE_LOOK[kind]
+    m = unlit("SC_" + kind, hexcol)
+    if alpha < 1:
+        nt = m.node_tree
+        em = next(n for n in nt.nodes if n.type == "EMISSION")
+        out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+        tr = node(nt, "ShaderNodeBsdfTransparent", (0, -150))
+        mix = node(nt, "ShaderNodeMixShader", (100, 0))
+        mix.inputs[0].default_value = alpha
+        nt.links.new(tr.outputs[0], mix.inputs[1])
+        nt.links.new(em.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs["Surface"])
+        try:
+            m.surface_render_method = "BLENDED"
+        except AttributeError:  # older Blender
+            m.blend_method = "BLEND"
+    return m
+
+
 def box(add, name, lo, hi, top_mat, side_mat):
     """Axis-aligned box, outward normals; top face gets top_mat."""
     (x0, y0, z0), (x1, y1, z1) = lo, hi
@@ -307,6 +331,9 @@ def build_scene():
         import_scan(scan, col)  # cleaned by scan_fix.py: corner at 0,0,0, Z up, metres
     else:
         simple_room(add, rx, ry, rz)
+    for name, f in cfg.get("fixtures", {}).items():  # glass / mirrors LiDAR cannot see
+        m = fixture_material(f["kind"])
+        box(add, "SC_" + name, f["lo"], f["hi"], m, m)
     # fog volume
     vol = bpy.data.volumes.get("SC_Fog") or bpy.data.volumes.new("SC_Fog")
     fog = add(bpy.data.objects.new("SC_Fog", vol))
@@ -364,7 +391,7 @@ def field(var):
     ok = ~np.isnan(v)
     if not ok.any():
         return None  # one sensor is enough: IDW then paints the room with its value
-    f = interp(P, v, Q, "idw", cfg["idw_power"])
+    f = interp(P, v, Q, "idw", cfg["idw_power"], d=DIST)
     dens = np.clip(1.0 - DIST[:, ok].min(1) / 2.0, 0.15, 1.0)  # 1 at a sensor, 0.15 from 1.7 m away
     lo, hi = FIXED[var] if S.fixed else widen(float(np.nanmin(v)), float(np.nanmax(v)), MIN_SPAN[var])
     return f, dens, v, lo, hi

@@ -74,30 +74,60 @@ def frames(rows, S, step):
     return (t0 + step * np.arange(F))[keep], V
 
 
-def interp(P, v, Q, method, power):
-    """Values v at sensor points P (nan = missing) -> estimates at points Q."""
+def barriers(cfg):
+    """Fixtures with "barrier": true -> [(axis 0/1, plane coordinate, top z)]. Air only gets past over the top edge.
+    shortcut: assumes the panel runs wall to wall along its other horizontal axis (true for the bathroom partition);
+    a panel with a side gap would also need a path around its end."""
+    out = []
+    for f in cfg.get("fixtures", {}).values():
+        if f.get("barrier"):
+            lo, hi = np.array(f["lo"], float), np.array(f["hi"], float)
+            ax = int(np.argmin((hi - lo)[:2]))  # thin horizontal axis = panel normal
+            out.append((ax, (lo[ax] + hi[ax]) / 2, hi[2]))
+    return out
+
+
+def dist(Q, P, bars=()):
+    """Distance (len(Q) x len(P)). A straight line that hits a barrier below its top is replaced by the
+    shortest path over the top edge (unfolded: sqrt((a + b)^2 + along^2), a/b = distance to the edge)."""
+    q, p = Q[:, None], P[None]
+    d = np.linalg.norm(q - p, axis=2)
+    for ax, c, top in bars:
+        sq, sp = q[..., ax] - c, p[..., ax] - c
+        cross = sq * sp < 0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            zc = p[..., 2] + sp / (sp - sq) * (q[..., 2] - p[..., 2])  # height where the line meets the plane
+        a, b = np.hypot(sq, q[..., 2] - top), np.hypot(sp, p[..., 2] - top)
+        over = np.hypot(a + b, q[..., 1 - ax] - p[..., 1 - ax])
+        d = np.where(cross & (zc < top), over, d)
+    return d
+
+
+def interp(P, v, Q, method, power, bars=(), d=None):
+    """Values v at sensor points P (nan = missing) -> estimates at points Q.
+    IDW uses dist() (barrier-aware); d = precomputed dist(Q, P, bars). RBF uses straight lines (no barriers)."""
     ok = ~np.isnan(v)
-    P, v = P[ok], v[ok]
-    if method == "rbf" and len(v) >= 5:
+    if method == "rbf" and ok.sum() >= 5:
         from scipy.interpolate import RBFInterpolator  # lazy: Blender's Python has no scipy (IDW only there)
         try:
-            return RBFInterpolator(P, v, kernel="linear", degree=1)(Q)  # degree 1 keeps gradients
+            return RBFInterpolator(P[ok], v[ok], kernel="linear", degree=1)(Q)  # degree 1 keeps gradients
         except (np.linalg.LinAlgError, ValueError):
             pass  # degenerate layout (e.g. one height missing) -> IDW
-    d = np.linalg.norm(Q[:, None] - P[None], axis=2)
+    d = (dist(Q, P, bars) if d is None else d)[:, ok]
     w = 1 / np.maximum(d, 1e-9) ** power
-    return (w * v).sum(1) / w.sum(1)
+    return (w * v[ok]).sum(1) / w.sum(1)
 
 
-def loo_mae(P, M, method, power):
+def loo_mae(P, M, method, power, bars=()):
     """Leave-one-out: hide each sensor, estimate it from the rest. -> mean |error| per sensor (S,)."""
     err = np.full(M.shape, np.nan)
+    D = dist(P, P, bars)
     for f in range(len(M)):
         for j in np.flatnonzero(~np.isnan(M[f])):
             rest = M[f].copy()
             rest[j] = np.nan
             if (~np.isnan(rest)).sum() >= 2:
-                err[f, j] = abs(interp(P, rest, P[j:j + 1], method, power)[0] - M[f, j])
+                err[f, j] = abs(interp(P, rest, P[j:j + 1], method, power, d=D[j:j + 1])[0] - M[f, j])
     with warnings.catch_warnings():  # a sensor with no data -> nan, not a warning
         warnings.simplefilter("ignore", RuntimeWarning)
         return np.nanmean(err, 0)
@@ -178,7 +208,8 @@ def process(files, cfg, out, offsets=None, event=None):
 
     # summary.csv (Q1, Q3, Q4, Q5)
     tg = cfg["target"]
-    loo = {(m, k): loo_mae(P, V[k], m, cfg["idw_power"]) for m in ("idw", "rbf") for k in ("T", "RH")}
+    bars = barriers(cfg)
+    loo = {(m, k): loo_mae(P, V[k], m, cfg["idw_power"], bars) for m in ("idw", "rbf") for k in ("T", "RH")}
     t_event = datetime.fromisoformat(event).timestamp() if event else None
     summ = []
     for j in range(S):
@@ -209,11 +240,11 @@ def process(files, cfg, out, offsets=None, event=None):
     axes = [np.linspace(0, room[a], n) for a, n in zip("xyz", dims)]
     Z, Y, X = np.meshgrid(axes[2], axes[1], axes[0], indexing="ij")
     Q = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
-    dist_all = np.linalg.norm(Q[:, None] - P[None], axis=2)
+    dist_all = dist(Q, P, bars)  # path length air travels (over the partition, not through it)
     pvd = []
     for f in range(F):
         ok = ~np.isnan(V["T"][f])
-        arrays = {k: interp(P, V[k][f], Q, cfg["method"], cfg["idw_power"]) for k in VARS}
+        arrays = {k: interp(P, V[k][f], Q, cfg["method"], cfg["idw_power"], d=dist_all) for k in VARS}
         arrays["dist"] = dist_all[:, ok].min(1)  # far from any working sensor = less trustworthy (Q5)
         name = f"field/field_{f:04d}.vti"
         write_vti(out / name, dims, [ax[1] - ax[0] for ax in axes], arrays)
@@ -252,6 +283,17 @@ def test():
     import xml.etree.ElementTree as ET
 
     assert abs(dewpoint(20.0, 50.0) - 9.26) < 0.02  # reference: Td(20 °C, 50 %) ≈ 9.3 °C
+    # barrier: glass at x=0.9 up to z=1.85, wall to wall in y
+    bar = [(0, 0.9, 1.85)]
+    A, B = np.array([[0.45, 0.7, 1.1]]), np.array([[1.35, 0.7, 1.1], [1.35, 0.7, 2.7], [0.6, 0.2, 1.1], [1.35, 0.2, 1.1]])
+    d = dist(A, B, bar)[0]
+    assert abs(d[0] - 2 * np.hypot(0.45, 0.75)) < 1e-9  # through the glass -> up and over the top edge
+    assert abs(d[1] - np.hypot(0.9, 1.6)) < 1e-9        # line meets the plane at z 1.9, above the glass -> straight
+    assert abs(d[2] - np.hypot(0.15, 0.5)) < 1e-9       # same side -> straight line
+    assert abs(d[3] - np.hypot(2 * np.hypot(0.45, 0.75), 0.5)) < 1e-9  # over the edge, sliding 0.5 m along it
+    Pb = np.array([[0.45, 0.7, 1.1], [1.6, 0.7, 1.1]])  # shower 30 °C, outside 20 °C
+    at = np.array([[1.0, 0.7, 1.1]])  # just outside the glass
+    assert interp(Pb, np.array([30.0, 20.0]), at, "idw", 2, bar)[0] < interp(Pb, np.array([30.0, 20.0]), at, "idw", 2)[0] - 3
     cfg = json.loads((HERE / "config.json").read_text())
     ids, _, P = sensors(cfg)
     d = Path(tempfile.mkdtemp())
