@@ -11,7 +11,10 @@ Outputs in out/:
   summary.csv    per sensor: mean/min/max, latest, distance to target, LOO error, response time  (Q1, Q4, Q5, Q3)
   gradient.csv   per frame x board: dT/dz between 2.0 m and 1.1 m (°C/m)  (Q2)
   points/points_NNNN.csv   sensors per frame (ParaView opens as time series -> TableToPoints)
-  field.pvd + field/field_NNNN.vti   interpolated T,RH,Td,CO2 + dist to nearest sensor (m)  (slices, volume)
+  field.pvd + field/field_NNNN.vti   interpolated T,RH,Td,CO2 + dist to nearest sensor (m)
+                 + wet_min = minutes so far with RH >= mold.rh_wet (last frame = mold-risk map)  (slices, volume)
+Mold (config "mold"): summary.csv adds RH_peak, wet_min (minutes RH >= rh_wet), dry_wet_min / dry_min
+  (minutes from the RH peak until RH first drops below rh_wet / rh_dry; "never" = still above when the log ends).
 """
 import csv, glob, json, shutil, sys, warnings
 from datetime import datetime
@@ -31,13 +34,13 @@ def dewpoint(T, RH):
 
 
 def sensors(cfg):
-    """-> ids ['FoV-1/lo', ...], labels, positions (S x 3) from config."""
+    """-> ids ['FoV-1/lo', ...], labels, positions (S x 3) from config. A board's own "heights" overrides the global one."""
     ids, labels, pos = [], [], []
     for board, p in cfg["boards"].items():
         for slot, z in cfg["heights"].items():
             ids.append(f"{board}/{slot}")
             labels.append(p["label"])
-            pos.append((p["x"], p["y"], z))
+            pos.append((p["x"], p["y"], p.get("heights", {}).get(slot, z)))
     return ids, labels, np.array(pos, float)
 
 
@@ -133,6 +136,23 @@ def loo_mae(P, M, method, power, bars=()):
         return np.nanmean(err, 0)
 
 
+def drying(times, rh, wet, dry, step):
+    """One sensor's RH series -> (peak, minutes >= wet, minutes from peak to < wet, to < dry). None = never dropped."""
+    ok = ~np.isnan(rh)
+    t, r = times[ok], rh[ok]
+    if not len(r):
+        return np.nan, np.nan, np.nan, np.nan
+    p = int(r.argmax())
+
+    def until(thr):
+        if r[p] < thr:
+            return 0.0
+        below = np.flatnonzero(r[p:] < thr)
+        return (t[p + below[0]] - t[p]) / 60 if len(below) else None
+
+    return r[p], (r >= wet).sum() * step / 60, until(wet), until(dry)
+
+
 def write_vti(path, dims, spacing, arrays):
     ext = " ".join(f"0 {n - 1}" for n in dims)
     sp = " ".join(f"{s:g}" for s in spacing)
@@ -197,11 +217,10 @@ def process(files, cfg, out, offsets=None, event=None):
     write_csv(out / "readings.csv", head, allrows)
 
     # gradient.csv (Q2): per board, hi minus lo
-    zlo, zhi = cfg["heights"]["lo"], cfg["heights"]["hi"]
     grad_rows, grad_mean = [], {}
     for b, p in cfg["boards"].items():
         lo, hi = ids.index(f"{b}/lo"), ids.index(f"{b}/hi")
-        g = (V["T"][:, hi] - V["T"][:, lo]) / (zhi - zlo)
+        g = (V["T"][:, hi] - V["T"][:, lo]) / (P[hi, 2] - P[lo, 2])
         grad_mean[b] = np.nanmean(g) if (~np.isnan(g)).any() else np.nan
         grad_rows += [[iso[f], f, b, p["label"], r2(g[f])] for f in range(F) if not np.isnan(g[f])]
     write_csv(out / "gradient.csv", ["time", "frame", "board", "label", "dTdz_C_per_m"], grad_rows)
@@ -211,6 +230,8 @@ def process(files, cfg, out, offsets=None, event=None):
     bars = barriers(cfg)
     loo = {(m, k): loo_mae(P, V[k], m, cfg["idw_power"], bars) for m in ("idw", "rbf") for k in ("T", "RH")}
     t_event = datetime.fromisoformat(event).timestamp() if event else None
+    mold = cfg.get("mold", {"rh_wet": 80.0, "rh_dry": 70.0})
+    step = cfg["step_s"]
     summ = []
     for j in range(S):
         T = V["T"][:, j]
@@ -222,17 +243,20 @@ def process(files, cfg, out, offsets=None, event=None):
         if t_event is not None:  # first frame after event within target ± tol
             hit = [f for f in have if times[f] >= t_event and abs(T[f] - tg["T"]) <= tg["tol_T"]]
             resp = r2((times[hit[0]] - t_event) / 60) if hit else "never"
+        peak, wet_min, dry_wet, dry_dry = drying(times, V["RH"][:, j], mold["rh_wet"], mold["rh_dry"], step)
         summ.append([ids[j], labels[j], *P[j], len(have),
                      *(r2(fn(V[k][:, j])) for k in ("T", "RH", "CO2") for fn in (np.nanmean, np.nanmin, np.nanmax)),
                      r2(T[last]), r2(V["RH"][last, j]), r2(V["CO2"][last, j]),
                      r2(T[last] - tg["T"]), r2(V["RH"][last, j] - tg["RH"]),
                      r2(grad_mean[ids[j].split("/")[0]]),
-                     *(r2(loo[m, k][j]) for m in ("idw", "rbf") for k in ("T", "RH")), resp])
+                     *(r2(loo[m, k][j]) for m in ("idw", "rbf") for k in ("T", "RH")), resp,
+                     r2(peak), r2(wet_min), *("never" if d is None else r2(d) for d in (dry_wet, dry_dry))])
     write_csv(out / "summary.csv",
               ["id", "label", "x", "y", "z", "frames",
                "T_mean", "T_min", "T_max", "RH_mean", "RH_min", "RH_max", "CO2_mean", "CO2_min", "CO2_max",
                "T_last", "RH_last", "CO2_last", "dT_target", "dRH_target", "dTdz_mean",
-               "LOO_T_idw", "LOO_RH_idw", "LOO_T_rbf", "LOO_RH_rbf", "resp_min"], summ)
+               "LOO_T_idw", "LOO_RH_idw", "LOO_T_rbf", "LOO_RH_rbf", "resp_min",
+               "RH_peak", "wet_min", "dry_wet_min", "dry_min"], summ)
 
     # field (slices, volume): grid over the room, x fastest (VTK order)
     room, g = cfg["room"], cfg["grid_m"]
@@ -242,10 +266,13 @@ def process(files, cfg, out, offsets=None, event=None):
     Q = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
     dist_all = dist(Q, P, bars)  # path length air travels (over the partition, not through it)
     pvd = []
+    wet = np.zeros(len(Q))
     for f in range(F):
         ok = ~np.isnan(V["T"][f])
         arrays = {k: interp(P, V[k][f], Q, cfg["method"], cfg["idw_power"], d=dist_all) for k in VARS}
         arrays["dist"] = dist_all[:, ok].min(1)  # far from any working sensor = less trustworthy (Q5)
+        wet += (arrays["RH"] >= mold["rh_wet"]) * step / 60
+        arrays["wet_min"] = wet.copy()  # minutes wet so far: the last frame is the mold-risk map
         name = f"field/field_{f:04d}.vti"
         write_vti(out / name, dims, [ax[1] - ax[0] for ax in axes], arrays)
         pvd.append(f'<DataSet timestep="{times[f] - times[0]:g}" file="{name}"/>')
@@ -260,6 +287,10 @@ def process(files, cfg, out, offsets=None, event=None):
     best = min((s for s in summ if s[0].endswith("/lo")), key=lambda s: (abs(s[DT]), abs(s[DRH])), default=None)
     if best:
         print(f"closest to target now (seated 1.1 m): {best[0]} {best[1]}  dT={best[DT]} dRH={best[DRH]}")
+    print(f"mold: minutes RH >= {mold['rh_wet']:g}%, and from the RH peak until < {mold['rh_wet']:g}% / < {mold['rh_dry']:g}%")
+    for s in summ:
+        print(f"  {s[0]} {s[1]}: peak {s[-4]}%  wet {s[-3]} min  dry {s[-2]} / {s[-1]} min")
+    print(f"  room volume wet >= 30 min: {(wet >= 30).mean() * 100:.0f}%  (field wet_min, last frame)")
     return summ
 
 
@@ -283,6 +314,11 @@ def test():
     import xml.etree.ElementTree as ET
 
     assert abs(dewpoint(20.0, 50.0) - 9.26) < 0.02  # reference: Td(20 °C, 50 %) ≈ 9.3 °C
+    # drying after a shower: 1-min frames
+    tt = np.arange(8) * 60.0
+    pk, wm, dw, dd = drying(tt, np.array([90, 95, 85, np.nan, 79, 75, 72, 71.0]), 80, 70, 60)
+    assert (pk, wm, dw, dd) == (95, 3, 3, None), (pk, wm, dw, dd)  # peak at 1 min, first < 80 at 4 min, never < 70
+    assert drying(tt, np.full(8, 60.0), 80, 70, 60)[1:] == (0, 0.0, 0.0)  # never wet
     # barrier: glass at x=0.9 up to z=1.85, wall to wall in y
     bar = [(0, 0.9, 1.85)]
     A, B = np.array([[0.45, 0.7, 1.1]]), np.array([[1.35, 0.7, 1.1], [1.35, 0.7, 2.7], [0.6, 0.2, 1.1], [1.35, 0.2, 1.1]])
@@ -329,6 +365,7 @@ def test():
     nx, ny, nz = (int(round(cfg["room"][a] / cfg["grid_m"])) + 1 for a in "xyz")
     arr = root.find(".//DataArray[@Name='T']").text.split()
     assert len(arr) == nx * ny * nz
+    assert root.find(".//DataArray[@Name='wet_min']") is not None and s["FoV-1/lo"][-3] == 0  # RH 50 - x: never wet
     assert len(list((d / "out/points").glob("*.csv"))) == 10
     print("test ok")
 

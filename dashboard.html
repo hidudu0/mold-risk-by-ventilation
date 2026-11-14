@@ -125,7 +125,8 @@ async function init() {
   Object.entries(cfg.boards).forEach(([board, b], i) => {
     for (const slot of heights) {
       const id = `${board}/${slot}`;
-      SENS.push({ id, board, slot, label: b.label, h: cfg.heights[slot].toFixed(1), name: `${b.label} ${cfg.heights[slot].toFixed(1)} m`, colorVar: `--s${i + 1}` });
+      const h = (b.heights?.[slot] ?? cfg.heights[slot]).toFixed(1);  // board's own height overrides the global one
+      SENS.push({ id, board, slot, label: b.label, h, name: `${b.label} ${h} m`, colorVar: `--s${i + 1}` });
       store[id] = { x: [], CO2: [], T: [], RH: [] };
     }
   });

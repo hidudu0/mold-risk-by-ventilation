@@ -1,5 +1,5 @@
 {
-  "_note": "Bathroom. Room size from the cleaned Polycam scan (scan/raw_2026-11-14.glb -> scan/bathroom_clean.glb via scan_fix.py, 2026-11-14): x=가로 2.39, y=세로 1.39, z=높이 2.28 m (iPhone Measure app: 2.44 x 1.43 x 2.24). Corner = 0,0,0, Z up; y=0 is the door wall, shower x<0.9, sink on the y=1.39 wall, toilet at the x=2.39 end. Board x/y/label are PLACEHOLDERS until the boards are mounted. target T/RH is a team decision, not from a standard. Study room config (4.52 x 3.20 x 2.99, table) is in git history.",
+  "_note": "Bathroom. Room size from the cleaned Polycam scan (scan/raw_2026-11-14.glb -> scan/bathroom_clean.glb via scan_fix.py, 2026-11-14): x=가로 2.39, y=세로 1.39, z=높이 2.28 m (iPhone Measure app: 2.44 x 1.43 x 2.24). Corner = 0,0,0, Z up; y=0 is the door wall, shower x<0.9, sink on the y=1.39 wall, toilet at the x=2.39 end. Boards mounted 2026-11-14 at freely chosen spots, each with its own height (boards.*.heights overrides heights). Positions estimated from the scan (soap dish top 0.91, sink glass shelf top 1.13, toilet corner floor) and install photos, +-10 cm; rain shower head is not in the scan (near the ceiling), estimated from the photo. Board-to-spot mapping assumed in the order the team listed it. target T/RH is a team decision, not from a standard. Study room config (4.52 x 3.20 x 2.99, table) is in git history.",
   "room": {
     "x": 2.39,
     "y": 1.39,
@@ -11,24 +11,36 @@
   },
   "boards": {
     "FoV-1": {
-      "label": "샤워부스",
-      "x": 0.45,
-      "y": 0.7
+      "label": "샤워기 위",
+      "x": 0.42,
+      "y": 1.1,
+      "heights": {
+        "lo": 2.08
+      }
     },
     "FoV-2": {
-      "label": "출입문",
-      "x": 1.35,
-      "y": 0.15
+      "label": "샤워대 중간",
+      "x": 0.42,
+      "y": 1.3,
+      "heights": {
+        "lo": 1.15
+      }
     },
     "FoV-3": {
-      "label": "세면대",
-      "x": 1.4,
-      "y": 1.25
+      "label": "세면대 위",
+      "x": 1.35,
+      "y": 1.3,
+      "heights": {
+        "lo": 1.4
+      }
     },
     "FoV-4": {
-      "label": "변기",
-      "x": 2.25,
-      "y": 0.7
+      "label": "변기 뒤",
+      "x": 2.3,
+      "y": 0.1,
+      "heights": {
+        "lo": 0.12
+      }
     }
   },
   "step_s": 60,
@@ -83,5 +95,10 @@
         1.94
       ]
     }
-  }
+  },
+  "mold": {
+    "rh_wet": 80.0,
+    "rh_dry": 70.0
+  },
+  "_mold_note": "Mold risk: time air RH stays >= rh_wet after a shower, and how long it takes to dry below rh_wet / rh_dry. 80% is the usual surface-RH threshold for mold growth (e.g. ASHRAE 160 uses a 30-day mean surface RH < 80%); air RH under-reads cold surfaces, so treat these maps as a lower bound on surface wetness."
 }
