@@ -1,0 +1,368 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Study Climate 화장실 실험</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap">
+<style>
+/* Layout: one reading column of liquid-glass cards on a soft pastel wash, same language as the live dashboard.
+   Single light theme on purpose (the dashboard is light-only). */
+:root {
+  color-scheme: light;
+  --ink: #23262f; --ink2: #4d5260; --muted: #6f7484;
+  --grid: rgba(60,70,100,.10); --axis: rgba(60,70,100,.24); --edge: rgba(255,255,255,.78); --wash: rgba(255,255,255,.55);
+  --glass: rgba(255,255,255,.46); --glass-strong: rgba(255,255,255,.7);
+  --shadow: 0 10px 30px rgba(70,80,140,.10), 0 1px 2px rgba(70,80,140,.06);
+  --c-closed: #7d70d8; --c-fan: #ee8a5f; --c-open: #2bb197;   /* conditions, validated as a set (CVD + normal vision) */
+  --mold: #c94a4a; --good: #2f7d4c; --warn-bg: #ffe3a3; --warn-ink: #4a3500;
+  --page: #f3f4f9;
+  --font: "Nanum Gothic", "NanumGothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 15px/1.65 var(--font); background-color: var(--page);
+  background-image:
+    radial-gradient(1100px 700px at 8% -10%, #dfe7ff 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 10%, #ffe3ec 0%, transparent 55%),
+    radial-gradient(900px 700px at 40% 110%, #dcf5ec 0%, transparent 60%);
+  background-attachment: fixed; }
+main { max-width: 980px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: clamp(24px, 4vw, 32px); font-weight: 800; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 19px; font-weight: 800; margin: 0 0 10px; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 700; margin: 18px 0 8px; }
+p { margin: 0 0 10px; max-width: 68ch; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.lede { color: var(--ink2); margin-top: 8px; }
+.glass { background: var(--glass); border: 1px solid var(--edge); border-radius: 22px;
+  backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.35); }
+.card { padding: 20px 22px; min-width: 0; }
+header.card { padding: 26px 24px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; color: var(--ink2); font-size: 13px; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.tile { padding: 14px 16px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--edge); }
+.tile .k { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.tile .v { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 4px; }
+.tile .v small { font-size: 15px; font-weight: 700; color: var(--ink2); }
+.tile .d { font-size: 12px; color: var(--ink2); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.callout { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.62); border: 1px solid var(--edge); }
+.callout strong { font-weight: 800; }
+.findings { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.findings li { max-width: 72ch; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 20px; background: var(--glass); border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 2px 8px rgba(70,80,140,.08); }
+.seg button { font: inherit; font-size: 13px; color: var(--ink2); background: none; border: 0; padding: 6px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.seg button:hover { background: var(--wash); }
+.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 700; background: var(--glass-strong); box-shadow: 0 1px 4px rgba(70,80,140,.15), inset 0 1px 0 #fff; }
+.seg button:focus-visible { outline: 2px solid var(--c-closed); outline-offset: 1px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 10px; }
+.flabel { color: var(--muted); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink2); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.key { width: 20px; height: 0; border-top: 3px solid; border-radius: 2px; display: inline-block; }
+.key.mold { border-top: 2px dashed var(--mold); }
+.chartbox { position: relative; width: 100%; }
+.chartbox svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chartbox text { font-family: var(--font); }
+.tip { position: absolute; pointer-events: none; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.92); border: 1px solid var(--edge);
+  box-shadow: var(--shadow); font-size: 12px; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tip b { font-weight: 800; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+th { text-align: left; font-weight: 700; color: var(--muted); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td.num, th.num { text-align: right; }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.pill.wet { background: var(--warn-bg); color: var(--warn-ink); }
+.pill.dry { color: var(--good); }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+figure img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--edge); background: #fff; display: block; }
+figcaption { font-size: 13px; color: var(--ink2); max-width: 72ch; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid3 figure figcaption { display: flex; align-items: center; gap: 7px; font-weight: 700; color: var(--ink); }
+.specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.next { display: flex; flex-direction: column; gap: 10px; }
+.next article { padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.6); border: 1px solid var(--edge); }
+.next h3 { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.prio { font-size: 11px; font-weight: 800; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid; }
+.prio.p1 { color: #8a2c2c; border-color: rgba(201,74,74,.45); background: rgba(201,74,74,.08); }
+.prio.p2 { color: #4c3fa8; border-color: rgba(125,112,216,.45); background: rgba(125,112,216,.08); }
+.prio.p3 { color: var(--ink2); border-color: var(--axis); background: rgba(255,255,255,.5); }
+.next p { margin: 0; color: var(--ink2); font-size: 14px; }
+.small { font-size: 13px; color: var(--muted); }
+footer { color: var(--muted); font-size: 12px; padding: 0 4px; }
+@media (max-width: 720px) {
+  .tiles, .grid3, .grid2, .specs { grid-template-columns: 1fr; }
+  .card { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header class="card glass">
+    <div class="eyebrow">STUDY CLIMATE · EC4218 기초시각화 · 실험 보고서</div>
+    <h1>샤워 후 화장실은 어디가 마르지 않을까</h1>
+    <p class="lede">개인 화장실에 SCD41 센서 4개를 두고, 샤워가 끝난 뒤 30분 동안 습도가 빠지는 과정을 세 가지 환기 조건에서 비교했습니다. 목표는 곰팡이가 생기기 쉬운 자리를 찾는 것입니다.</p>
+    <div class="meta"><span>2026-11-15 (일)</span><span>13:45 – 15:29</span><span>화장실 2.39 × 1.39 × 2.28 m</span><span>센서 4개 · 5초 간격</span></div>
+    <div class="tiles" aria-label="샤워 29분 뒤 화장실 평균 습도">
+      <div class="tile"><div class="k"><span class="dot" style="background:var(--c-closed)"></span>문 닫음</div><div class="v">89.2<small> %</small></div><div class="d">29분 뒤 화장실 평균 습도</div></div>
+      <div class="tile"><div class="k"><span class="dot" style="background:var(--c-fan)"></span>문 닫고 환풍기</div><div class="v">79.3<small> %</small></div><div class="d">문 닫음보다 9.9%p 낮음</div></div>
+      <div class="tile"><div class="k"><span class="dot" style="background:var(--c-open)"></span>문 열고 환풍기</div><div class="v">75.1<small> %</small></div><div class="d">환풍기만 켰을 때보다 4.2%p 더 낮음</div></div>
+    </div>
+    <div class="callout"><strong>결론.</strong> 환풍기는 화장실 전체를 말리지만, 유리 가림막 안쪽의 샤워부스는 환풍기를 켜도, 문을 열어도 30분 넘게 습도 80% 이상(곰팡이 기준)으로 남았습니다. 곰팡이가 가장 생기기 쉬운 곳은 샤워부스, 그중에서도 천장 근처입니다.</div>
+  </header>
+
+  <section class="card glass" aria-labelledby="s-setup">
+    <h2 id="s-setup">실험 설정</h2>
+    <div class="specs">
+      <div>
+        <h3 style="margin-top:0">센서 위치</h3>
+        <div class="tablewrap"><table>
+          <thead><tr><th>보드</th><th>위치</th><th class="num">높이</th><th class="num">x, y (m)</th></tr></thead>
+          <tbody>
+            <tr><td>FoV-1</td><td>샤워기 위 (천장 근처)</td><td class="num">2.08 m</td><td class="num">0.42, 1.10</td></tr>
+            <tr><td>FoV-2</td><td>샤워대 중간</td><td class="num">1.15 m</td><td class="num">0.42, 1.30</td></tr>
+            <tr><td>FoV-3</td><td>세면대 위 선반</td><td class="num">1.40 m</td><td class="num">1.35, 1.30</td></tr>
+            <tr><td>FoV-4</td><td>변기 뒤 바닥</td><td class="num">0.12 m</td><td class="num">2.30, 0.10</td></tr>
+          </tbody>
+        </table></div>
+        <p class="small" style="margin-top:8px">원점은 문 쪽 벽과 샤워부스 쪽 벽이 만나는 바닥 모서리. 샤워부스는 x &lt; 0.90 m 쪽입니다.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">공간과 처리</h3>
+        <ul class="findings">
+          <li>아이폰 LiDAR(Polycam) 스캔으로 방 크기를 쟀고, 측정앱 값과 5 cm 안에서 맞았습니다.</li>
+          <li>유리 가림막(x = 0.90 m, 높이 1.85 m, 위는 천장까지 열림)은 보간에서 벽으로 다룹니다. 습기는 가림막 위로만 넘어갑니다.</li>
+          <li>값은 1분 평균, 샤워가 끝난 시각을 0분으로 맞췄습니다.</li>
+          <li>센서 오차는 보정값(offsets.json)으로 뺐습니다. FoV-2·3·4만 보정했고, FoV-1은 보정 측정 중 계속 데워져 보정하지 않았습니다.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>세 가지 조건</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>조건</th><th>기록</th><th>샤워 끝</th><th>환풍기</th><th>화장실 문</th><th class="num">수신</th></tr></thead>
+      <tbody>
+        <tr><td><span class="key" style="border-color:var(--c-closed)"></span> 문 닫음</td><td>13:45:52 – 14:16:53</td><td>13:46:35</td><td>끔</td><td>닫음</td><td class="num">보드당 373줄 · 끊김 없음</td></tr>
+        <tr><td><span class="key" style="border-color:var(--c-fan)"></span> 문 닫고 환풍기</td><td>14:21:32 – 14:53:23</td><td>14:23:14</td><td>켬</td><td>닫음</td><td class="num">보드당 383줄 · 끊김 없음</td></tr>
+        <tr><td><span class="key" style="border-color:var(--c-open)"></span> 문 열고 환풍기</td><td>14:57:37 – 15:28:53</td><td>14:58:42</td><td>켬</td><td>열음</td><td class="num">보드당 375–376줄 · 끊김 없음</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card glass" aria-labelledby="s-curve">
+    <h2 id="s-curve">샤워 후 습도 변화</h2>
+    <div class="controls">
+      <span class="flabel">위치</span>
+      <span class="seg" id="loc" role="group" aria-label="위치 선택"></span>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="chartbox" id="chart"><div class="tip" id="tip" hidden></div></div>
+    <p class="small" style="margin-top:6px">그래프 위에 마우스를 올리거나 누르면 그 분의 세 조건 값이 보입니다. 빨간 점선은 곰팡이 기준(습도 80%)입니다.</p>
+    <h3>80% 아래로 내려간 시각과 29분 뒤 습도</h3>
+    <div class="tablewrap"><table id="dry">
+      <thead></thead><tbody></tbody>
+    </table></div>
+  </section>
+
+  <section class="card glass" aria-labelledby="s-find">
+    <h2 id="s-find">알게 된 것</h2>
+    <ol class="findings">
+      <li><b>환풍기가 가장 큰 차이를 만듭니다.</b> 29분 뒤 화장실 평균 습도가 89.2%(문 닫음)에서 79.3%(환풍기)로 내려갔고, 문을 열면 75.1%로 조금 더 내려갔습니다.</li>
+      <li><b>샤워부스 안은 어떤 조건에서도 30분 안에 마르지 않았습니다.</b> 29분 뒤 샤워기 위 92.5 → 85.0 → 82.5%, 샤워대 중간 87.4 → 82.4 → 80.1%로 모두 80% 위였습니다. 유리 가림막이 환풍기 바람을 막는 것으로 보입니다.</li>
+      <li><b>천장 근처가 가장 습합니다.</b> 샤워기 위(2.08 m)는 세 조건 모두 습도와 이슬점이 가장 높았습니다(문 닫음 29분 뒤 이슬점 24.2 °C). 천장 표면이 이보다 차가우면 물이 맺힙니다.</li>
+      <li><b>문을 열면 문 가까운 곳부터 마릅니다.</b> 변기 뒤는 2분 만에 80% 아래로 내려갔지만, 세면대 위는 오히려 23분으로 환풍기만 켰을 때(16분)보다 늦었습니다. 샤워부스 습기가 문 쪽으로 빠지면서 세면대를 지나간 것일 수 있습니다.</li>
+    </ol>
+    <div class="callout"><strong>가설 점검.</strong> "문 닫고 환풍기만 켜면 효과가 크지 않다"는 화장실 전체에는 맞지 않았습니다(평균 -9.9%p). 하지만 곰팡이가 생기는 샤워부스 안에서는 맞았습니다. 샤워부스는 문을 열어도 거의 같았습니다.</div>
+  </section>
+
+  <section class="card glass" aria-labelledby="s-pv">
+    <h2 id="s-pv">ParaView: 공간 전체의 습도</h2>
+    <p>센서 4개 값을 방 전체에 보간한 정면 단면(y = 0.7 m)입니다. 빨간 선이 유리 가림막이고 왼쪽이 샤워부스입니다.</p>
+    <figure>
+      <img src="rh_drying_3conditions.webp" width="1640" height="600" alt="세 조건의 정면 단면 습도가 샤워 직후부터 29분까지 분 단위로 바뀌는 애니메이션. 환풍기를 켠 두 조건에서 샤워부스 바깥이 먼저 밝아집니다.">
+      <figcaption>건조 과정 (WEBP 애니메이션, 1분 = 0.3초). 색이 진할수록 습도가 높고 범위는 65–100%입니다.</figcaption>
+    </figure>
+    <figure style="margin-top:14px">
+      <img src="wet_3conditions.webp" width="1640" height="560" alt="세 조건에서 30분 동안 습도 80% 이상이었던 시간 지도. 문 닫음은 전체가 진하고, 환풍기 조건은 샤워부스만 진하게 남습니다.">
+      <figcaption>30분 동안 습도 80% 이상이었던 시간(분). 30분 이상 젖어 있던 공간은 문 닫음 100%, 문 닫고 환풍기 42%, 문 열고 환풍기 17%입니다.</figcaption>
+    </figure>
+  </section>
+
+  <section class="card glass" aria-labelledby="s-bl">
+    <h2 id="s-bl">Blender: 실제 화장실 스캔 위의 습도 안개</h2>
+    <div class="controls">
+      <span class="flabel">샤워 후</span>
+      <span class="seg" id="blt" role="group" aria-label="시점 선택"><button data-v="05" aria-pressed="false">5분</button><button data-v="29" aria-pressed="true">29분</button></span>
+    </div>
+    <div class="grid3">
+      <figure><img data-key="closed" src="blender_closed_29min.webp" width="1200" height="900" alt="문 닫음 조건의 Blender 렌더"><figcaption><span class="dot" style="background:var(--c-closed)"></span>문 닫음</figcaption></figure>
+      <figure><img data-key="fan" src="blender_fan_29min.webp" width="1200" height="900" alt="문 닫고 환풍기 조건의 Blender 렌더"><figcaption><span class="dot" style="background:var(--c-fan)"></span>문 닫고 환풍기</figcaption></figure>
+      <figure><img data-key="openfan" src="blender_openfan_29min.webp" width="1200" height="900" alt="문 열고 환풍기 조건의 Blender 렌더"><figcaption><span class="dot" style="background:var(--c-open)"></span>문 열고 환풍기</figcaption></figure>
+    </div>
+    <p class="small" style="margin-top:10px">Polycam 스캔 위에 습도 안개(OpenVDB)와 센서(공), 유리 가림막, 거울 2개를 그렸습니다. 세 장 모두 습도 색 범위를 65–100%로 맞췄습니다.</p>
+  </section>
+
+  <section class="card glass" aria-labelledby="s-cap">
+    <h2 id="s-cap">실제 프로그램 화면</h2>
+    <div class="grid2">
+      <figure><img src="capture_blender_gui.jpg" width="1450" height="840" alt="Blender 5.1 화면. 화장실 스캔과 Study Climate 패널에 위치별 최신 값이 보입니다.">
+        <figcaption>Blender 5.1. 문 닫고 환풍기 실험 데이터를 연 상태로, 오른쪽 Study Climate 패널에 위치별 마지막 값이 보입니다.</figcaption></figure>
+      <figure><img src="capture_paraview_gui.jpg" width="1152" height="790" alt="ParaView 6.1 화면. 방 전체 격자에 정면과 1.1 m 높이 두 단면이 습도 색으로 칠해져 있습니다.">
+        <figcaption>ParaView 6.1. 같은 실험의 마지막 시점에 정면 단면(y = 0.7 m)과 높이 1.1 m 단면을 습도로 칠했습니다.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card glass" aria-labelledby="s-lim">
+    <h2 id="s-lim">결과를 읽을 때 주의할 점</h2>
+    <ul class="findings">
+      <li>조건마다 한 번씩만 쟀습니다. 차이가 큰 결과(환풍기 효과, 샤워부스 습도)는 믿을 만하지만, 세면대처럼 차이가 작은 곳은 반복이 필요합니다.</li>
+      <li>세 실험을 연달아 해서 뒤 실험일수록 이미 젖은 화장실에서 시작했습니다. 환풍기와 문의 효과는 실제보다 작게 나왔을 수 있습니다. 샤워 전 기준값도 없습니다.</li>
+      <li>센서는 공기 습도를 잽니다. 차가운 천장과 벽 표면은 공기보다 더 젖어 있을 수 있어서, 이 결과는 표면 위험의 하한으로 봐야 합니다.</li>
+      <li>센서 사이 오차는 보정 후에도 습도 약 ±2–3%, 이슬점 약 ±0.4 °C 남습니다. FoV-1(샤워기 위)은 보정하지 않았습니다.</li>
+      <li>방 안 나머지 공간은 센서 4개로 보간한 값입니다. 센서가 없는 천장 모서리와 바닥 줄눈 근처는 오차가 큽니다.</li>
+    </ul>
+  </section>
+
+  <section class="card glass" aria-labelledby="s-next">
+    <h2 id="s-next">다음 실험 제안</h2>
+    <div class="next">
+      <article><h3><span class="prio p1">우선</span>샤워부스 유리문 열고 환풍기 켜기</h3>
+        <p>오늘 결과의 핵심 문제는 샤워부스입니다. 유리문만 열어도 샤워부스 안이 80% 아래로 내려가는지 보면, "무엇을 해야 곰팡이를 막는가"에 바로 답할 수 있습니다. 화장실 문은 닫은 채로 두어 오늘의 환풍기 조건과 비교합니다.</p></article>
+      <article><h3><span class="prio p1">우선</span>시작 조건을 맞춰 다시 재기</h3>
+        <p>각 실험 전에 화장실 습도가 60% 안팎으로 돌아올 때까지 기다리고, 샤워 전 5분 기준값을 녹화합니다. 샤워 시간과 물 온도, 유리문 상태를 매번 같게 하고, 조건 순서를 날마다 바꿔 순서 효과를 없앱니다. 조건마다 2–3번 반복하면 차이가 작은 곳도 판단할 수 있습니다.</p></article>
+      <article><h3><span class="prio p2">권장</span>천장과 벽 표면 온도 재기</h3>
+        <p>적외선 온도계로 샤워 직후와 10분·30분 뒤에 샤워부스 천장 모서리, 벽 아래 줄눈, 변기 뒤 벽을 잽니다. 표면 온도가 공기 이슬점(오늘 22–24 °C)보다 낮으면 물이 맺히는 자리로, 곰팡이 예측을 공기에서 표면으로 옮길 수 있습니다.</p></article>
+      <article><h3><span class="prio p2">권장</span>환풍기를 얼마나 켜야 하는지</h3>
+        <p>환풍기를 켠 채 샤워부스까지 80% 아래로 내려갈 때까지(예상 40–60분) 끝까지 재서, "샤워 후 환풍기 N분"이라는 실제 권장 시간을 구합니다. 샤워 중부터 켜는 경우와 샤워 후에 켜는 경우도 비교할 만합니다.</p></article>
+      <article><h3><span class="prio p2">권장</span>센서를 곰팡이 자리 가까이</h3>
+        <p>지금 센서가 없는 샤워부스 천장 모서리와 바닥 줄눈 근처에 센서를 두면, 보간이 아니라 실측으로 가장 위험한 자리를 확인할 수 있습니다. 세면대나 변기 뒤 센서 하나를 옮기면 됩니다.</p></article>
+      <article><h3><span class="prio p3">선택</span>환풍기 끄고 문만 열기</h3>
+        <p>"문만 열어도 되는가"를 답하려면 필요합니다. 결론을 "문 열고 환풍기"로 권할 때만 의미가 있어서 우선순위는 낮습니다.</p></article>
+      <article><h3><span class="prio p3">선택</span>FoV-1 보정 다시 하기</h3>
+        <p>4대를 한 줄로 같은 높이에 두고, 센서를 봉지와 배터리에서 띄운 채 온도 변화가 적은 곳에서 10분 잽니다. 샤워기 위 값이 가장 중요한 자리라 보정이 있으면 결론이 더 단단해집니다.</p></article>
+    </div>
+  </section>
+
+  <footer>데이터: data/run_2026-11-15_shower · _fan · _open_fan (raw CSV, run.json, out/field.pvd). 처리: process.py, 보정 offsets.json. 그림: ParaView 6.1.1, Blender 5.1.0.</footer>
+</main>
+
+<script>
+const DATA = {"locations": [{"id": "FoV-1/lo", "label": "샤워기 위", "x": 0.42, "y": 1.1, "z": 2.08}, {"id": "FoV-2/lo", "label": "샤워대 중간", "x": 0.42, "y": 1.3, "z": 1.15}, {"id": "FoV-3/lo", "label": "세면대 위", "x": 1.35, "y": 1.3, "z": 1.4}, {"id": "FoV-4/lo", "label": "변기 뒤", "x": 2.3, "y": 0.1, "z": 0.12}], "runs": [{"key": "closed", "label": "문 닫음", "shower_end": "2026-11-15T13:46:35", "minutes": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], "rh": [[97.5, 97.1, 96.4, 96.2, 96.0, 95.8, 95.4, 95.5, 95.5, 95.4, 95.3, 95.1, 95.0, 95.0, 94.9, 94.8, 94.6, 94.5, 94.4, 94.3, 94.2, 93.9, 93.8, 93.7, 93.4, 93.1, 92.8, 92.7, 92.6, 92.5], [99.0, 96.1, 94.0, 93.5, 93.0, 92.4, 91.9, 91.2, 91.0, 90.5, 90.0, 89.4, 89.1, 89.0, 88.9, 88.8, 88.7, 88.5, 88.4, 88.2, 88.0, 87.9, 87.9, 87.8, 87.8, 87.8, 87.7, 87.5, 87.4, 87.4], [98.2, 95.2, 93.7, 92.6, 91.6, 91.1, 90.7, 90.8, 90.7, 90.5, 90.4, 90.4, 90.4, 89.9, 90.0, 90.1, 90.1, 89.8, 89.9, 89.8, 89.7, 89.5, 89.4, 89.4, 89.4, 89.6, 89.6, 89.7, 89.9, 89.8], [91.5, 89.5, 88.5, 87.8, 87.5, 87.3, 87.3, 87.4, 87.2, 87.2, 87.1, 86.8, 86.9, 86.5, 86.5, 86.5, 86.3, 86.0, 85.9, 85.3, 86.0, 86.4, 86.6, 86.8, 86.9, 86.8, 86.8, 86.7, 86.8, 87.0]], "t": [[27.7, 28.0, 28.1, 28.1, 28.0, 27.9, 27.7, 27.6, 27.4, 27.2, 27.1, 26.9, 26.8, 26.6, 26.5, 26.5, 26.4, 26.3, 26.1, 26.1, 26.0, 25.9, 25.9, 25.8, 25.7, 25.7, 25.6, 25.6, 25.6, 25.5], [27.2, 27.1, 26.9, 26.8, 26.6, 26.5, 26.5, 26.4, 26.4, 26.3, 26.3, 26.2, 26.2, 26.1, 26.0, 26.0, 26.0, 26.0, 26.0, 25.9, 25.9, 25.9, 25.8, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7, 25.7], [26.3, 26.0, 26.0, 26.0, 26.0, 25.9, 25.9, 25.8, 25.7, 25.7, 25.6, 25.5, 25.5, 25.4, 25.4, 25.3, 25.3, 25.2, 25.2, 25.2, 25.1, 25.1, 25.1, 25.1, 25.0, 25.0, 25.0, 25.0, 24.9, 24.9], [26.0, 25.9, 25.9, 25.8, 25.7, 25.5, 25.4, 25.4, 25.3, 25.3, 25.2, 25.2, 25.2, 25.1, 25.1, 25.2, 25.2, 25.1, 25.1, 25.1, 25.2, 25.2, 25.2, 25.1, 25.2, 25.1, 25.1, 25.1, 25.1, 25.1]], "td": [[27.2, 27.5, 27.4, 27.4, 27.3, 27.1, 26.9, 26.8, 26.6, 26.4, 26.2, 26.1, 25.9, 25.8, 25.7, 25.5, 25.4, 25.3, 25.2, 25.1, 25.0, 24.9, 24.8, 24.7, 24.6, 24.5, 24.4, 24.3, 24.3, 24.2], [27.0, 26.4, 25.8, 25.6, 25.4, 25.2, 25.0, 24.9, 24.8, 24.7, 24.5, 24.4, 24.2, 24.2, 24.1, 24.0, 24.0, 23.9, 23.9, 23.8, 23.8, 23.7, 23.6, 23.6, 23.5, 23.5, 23.5, 23.5, 23.4, 23.4], [25.9, 25.2, 24.9, 24.7, 24.5, 24.4, 24.2, 24.2, 24.1, 24.0, 23.9, 23.8, 23.8, 23.6, 23.6, 23.6, 23.5, 23.4, 23.4, 23.4, 23.3, 23.2, 23.2, 23.2, 23.2, 23.2, 23.1, 23.1, 23.1, 23.1], [24.5, 24.0, 23.8, 23.6, 23.4, 23.3, 23.1, 23.1, 23.0, 23.0, 22.9, 22.8, 22.8, 22.7, 22.7, 22.7, 22.7, 22.6, 22.6, 22.5, 22.6, 22.7, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8, 22.8]], "rh_mean": [96.5, 94.5, 93.2, 92.5, 92.0, 91.7, 91.3, 91.2, 91.1, 90.9, 90.7, 90.4, 90.4, 90.1, 90.1, 90.0, 89.9, 89.7, 89.7, 89.4, 89.5, 89.4, 89.4, 89.4, 89.4, 89.3, 89.2, 89.2, 89.2, 89.2]}, {"key": "fan", "label": "문 닫고 환풍기", "shower_end": "2026-11-15T14:23:14", "minutes": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], "rh": [[99.8, 98.4, 97.5, 97.0, 96.7, 95.7, 95.4, 95.3, 95.0, 94.9, 94.9, 94.2, 93.7, 93.7, 93.5, 93.1, 92.2, 91.5, 91.3, 90.8, 90.3, 89.8, 89.3, 88.8, 88.0, 87.5, 86.6, 86.1, 85.8, 85.0], [98.0, 95.5, 93.9, 91.8, 90.7, 89.6, 89.4, 88.9, 87.8, 87.1, 86.5, 85.9, 85.3, 85.3, 85.6, 85.6, 84.8, 85.0, 84.9, 84.7, 84.5, 83.9, 83.8, 83.0, 83.1, 83.0, 82.8, 82.8, 82.2, 82.4], [93.6, 91.5, 89.4, 87.8, 86.7, 85.6, 84.9, 84.4, 83.9, 83.5, 83.1, 82.7, 82.3, 82.6, 81.9, 80.9, 79.1, 77.7, 76.7, 76.9, 76.0, 75.2, 74.7, 74.2, 73.8, 73.4, 73.1, 72.7, 72.4, 72.0], [91.8, 90.7, 89.8, 88.9, 88.0, 87.3, 86.7, 86.0, 85.1, 84.1, 83.6, 82.8, 82.0, 81.6, 81.3, 80.6, 80.1, 79.8, 79.4, 79.1, 78.7, 78.3, 78.0, 78.5, 78.7, 78.7, 78.7, 78.8, 78.1, 77.6]], "t": [[28.3, 28.2, 28.0, 27.8, 27.6, 27.4, 27.1, 26.9, 26.7, 26.6, 26.4, 26.2, 26.1, 26.0, 25.9, 25.8, 25.7, 25.6, 25.6, 25.5, 25.5, 25.4, 25.4, 25.4, 25.3, 25.3, 25.3, 25.3, 25.2, 25.2], [27.6, 27.3, 27.2, 27.0, 26.8, 26.7, 26.6, 26.7, 26.8, 26.7, 26.6, 26.4, 26.3, 26.2, 26.1, 26.1, 26.1, 26.0, 26.0, 26.0, 26.0, 26.0, 25.9, 25.8, 25.6, 25.5, 25.4, 25.4, 25.4, 25.4], [25.6, 25.4, 25.2, 25.0, 24.9, 24.8, 24.7, 24.6, 24.5, 24.4, 24.3, 24.3, 24.2, 24.2, 24.2, 24.1, 24.0, 24.0, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.9, 23.8, 23.9, 23.8, 23.9], [25.6, 25.6, 25.5, 25.5, 25.5, 25.4, 25.4, 25.3, 25.3, 25.3, 25.3, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.1, 25.2, 25.2, 25.1, 25.1, 25.1, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2, 25.2]], "td": [[28.3, 27.9, 27.5, 27.3, 27.0, 26.6, 26.3, 26.1, 25.9, 25.7, 25.5, 25.2, 25.0, 24.9, 24.7, 24.6, 24.3, 24.1, 24.1, 23.9, 23.7, 23.6, 23.5, 23.4, 23.2, 23.1, 22.9, 22.8, 22.7, 22.5], [27.2, 26.5, 26.1, 25.5, 25.2, 24.8, 24.8, 24.7, 24.6, 24.4, 24.1, 23.9, 23.6, 23.5, 23.5, 23.5, 23.3, 23.3, 23.3, 23.2, 23.1, 23.1, 23.0, 22.7, 22.5, 22.4, 22.3, 22.2, 22.1, 22.2], [24.5, 24.0, 23.3, 22.9, 22.5, 22.2, 21.9, 21.8, 21.6, 21.5, 21.3, 21.2, 21.0, 21.1, 20.9, 20.6, 20.2, 19.8, 19.6, 19.6, 19.4, 19.2, 19.1, 19.0, 18.9, 18.8, 18.7, 18.7, 18.6, 18.5], [24.1, 23.9, 23.7, 23.5, 23.3, 23.2, 23.0, 22.8, 22.6, 22.4, 22.3, 22.1, 21.9, 21.8, 21.8, 21.6, 21.5, 21.4, 21.3, 21.3, 21.2, 21.1, 21.0, 21.2, 21.2, 21.2, 21.2, 21.2, 21.1, 21.0]], "rh_mean": [95.8, 94.0, 92.6, 91.4, 90.5, 89.6, 89.1, 88.7, 87.9, 87.4, 87.0, 86.4, 85.8, 85.8, 85.6, 85.1, 84.1, 83.5, 83.1, 82.8, 82.4, 81.8, 81.5, 81.1, 80.9, 80.6, 80.3, 80.1, 79.6, 79.3]}, {"key": "openfan", "label": "문 열고 환풍기", "shower_end": "2026-11-15T14:58:42", "minutes": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], "rh": [[100.0, 100.0, 99.5, 97.9, 97.0, 96.2, 95.8, 94.9, 94.5, 94.5, 93.8, 93.6, 93.0, 92.8, 92.2, 91.5, 90.7, 89.8, 88.6, 87.7, 87.2, 86.4, 85.6, 85.0, 84.5, 84.0, 83.5, 83.1, 82.9, 82.5], [99.2, 99.1, 96.5, 93.6, 91.1, 88.8, 88.1, 86.8, 85.5, 84.6, 84.2, 83.6, 82.9, 83.0, 82.3, 83.0, 82.2, 81.7, 81.9, 81.6, 81.5, 81.1, 81.1, 80.5, 80.7, 80.5, 80.6, 80.8, 80.6, 80.1], [98.7, 95.1, 91.3, 88.5, 87.1, 86.4, 86.7, 87.0, 86.7, 86.4, 86.0, 85.5, 85.1, 84.7, 84.7, 85.1, 85.4, 85.4, 84.8, 84.2, 83.4, 82.0, 80.6, 79.5, 76.4, 74.8, 74.2, 73.1, 71.7, 71.1], [90.9, 82.5, 79.1, 75.8, 73.1, 71.8, 71.0, 70.0, 71.2, 71.6, 70.3, 70.2, 69.8, 69.4, 68.6, 68.6, 68.3, 68.9, 69.2, 69.3, 69.5, 69.6, 69.4, 69.1, 69.2, 68.9, 68.3, 67.7, 67.2, 66.8]], "t": [[27.9, 28.1, 28.1, 28.0, 27.8, 27.6, 27.3, 27.1, 26.9, 26.6, 26.5, 26.3, 26.2, 26.1, 26.0, 25.9, 25.8, 25.7, 25.7, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.6, 25.5, 25.5, 25.5], [27.4, 27.6, 27.5, 27.4, 27.2, 27.0, 26.9, 27.0, 27.0, 26.9, 26.8, 26.7, 26.6, 26.5, 26.4, 26.3, 26.3, 26.3, 26.2, 26.2, 26.2, 26.3, 26.3, 26.2, 26.0, 26.0, 25.9, 25.9, 25.9, 25.8], [25.8, 25.7, 25.7, 25.6, 25.5, 25.4, 25.3, 25.3, 25.2, 25.1, 25.1, 25.0, 25.0, 24.9, 24.9, 24.8, 24.8, 24.8, 24.8, 24.7, 24.6, 24.5, 24.5, 24.5, 24.4, 24.4, 24.4, 24.4, 24.4, 24.4], [25.7, 25.5, 25.5, 25.4, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.4, 25.4, 25.3, 25.3, 25.3, 25.2, 25.2, 25.2, 25.2, 25.2, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3, 25.3]], "td": [[27.9, 28.1, 28.1, 27.7, 27.3, 26.9, 26.6, 26.2, 25.9, 25.7, 25.4, 25.2, 25.0, 24.8, 24.6, 24.4, 24.1, 23.9, 23.6, 23.5, 23.3, 23.2, 23.0, 22.9, 22.8, 22.7, 22.5, 22.4, 22.4, 22.3], [27.3, 27.5, 26.9, 26.2, 25.6, 25.0, 24.8, 24.6, 24.4, 24.1, 23.9, 23.7, 23.5, 23.4, 23.1, 23.2, 23.0, 23.0, 22.9, 22.8, 22.8, 22.8, 22.8, 22.5, 22.5, 22.3, 22.3, 22.3, 22.3, 22.1], [25.5, 24.9, 24.2, 23.5, 23.2, 23.0, 23.0, 22.9, 22.8, 22.7, 22.5, 22.4, 22.3, 22.2, 22.1, 22.2, 22.2, 22.2, 22.0, 21.8, 21.6, 21.3, 20.9, 20.7, 20.0, 19.7, 19.5, 19.3, 18.9, 18.8], [24.1, 22.3, 21.6, 20.8, 20.2, 19.9, 19.7, 19.4, 19.7, 19.8, 19.5, 19.5, 19.5, 19.3, 19.1, 19.1, 19.0, 19.1, 19.2, 19.2, 19.3, 19.3, 19.3, 19.2, 19.2, 19.1, 19.0, 18.9, 18.8, 18.7]], "rh_mean": [97.2, 94.2, 91.6, 88.9, 87.1, 85.8, 85.4, 84.7, 84.5, 84.3, 83.6, 83.2, 82.7, 82.5, 82.0, 82.0, 81.6, 81.5, 81.1, 80.7, 80.4, 79.8, 79.2, 78.5, 77.7, 77.0, 76.6, 76.1, 75.6, 75.1]}]};
+const COND = { closed: "--c-closed", fan: "--c-fan", openfan: "--c-open" };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+const LOCS = [{ id: "mean", label: "화장실 평균" }, ...DATA.locations.map((l, i) => ({ id: i, label: l.label }))];
+let loc = "mean";
+
+function seriesFor(run, id) { return id === "mean" ? run.rh_mean : run.rh[id]; }
+
+// location selector
+const seg = document.getElementById("loc");
+LOCS.forEach(l => { const b = el("button", "", l.label); b.dataset.v = l.id; b.setAttribute("aria-pressed", l.id === loc); seg.append(b); });
+seg.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  loc = b.dataset.v === "mean" ? "mean" : +b.dataset.v; draw();
+});
+
+// legend (always shown: 3 series)
+const lg = document.getElementById("legend");
+DATA.runs.forEach(r => { const s = el("span"); const k = el("span", "key"); k.style.borderColor = css(COND[r.key]); s.append(k, document.createTextNode(r.label)); lg.append(s); });
+{ const s = el("span"); s.append(el("span", "key mold"), document.createTextNode("곰팡이 기준 80%")); lg.append(s); }
+
+const box = document.getElementById("chart"), tip = document.getElementById("tip");
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+let geom = null;
+
+function draw() {
+  box.querySelector("svg")?.remove();
+  const W = Math.max(300, box.clientWidth), H = W < 520 ? 300 : 340;
+  const m = { l: 40, r: W < 520 ? 92 : 120, t: 12, b: 34 };
+  const x0 = 0, x1 = 29, y0 = 60, y1 = 100;
+  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = v => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "샤워 후 분 단위 습도, 세 조건 비교" });
+  for (let v = 60; v <= 100; v += 10) {
+    svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: css("--grid"), "stroke-width": 1 }));
+    const t = svgEl("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: css("--muted") }); t.textContent = v; svg.append(t);
+  }
+  for (let v = 0; v <= 29; v += 5) {
+    const t = svgEl("text", { x: X(v), y: H - 10, "text-anchor": "middle", "font-size": 12, fill: css("--muted") }); t.textContent = `${v}분`; svg.append(t);
+  }
+  svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: css("--axis"), "stroke-width": 1 }));
+  svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(80), y2: Y(80), stroke: css("--mold"), "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
+  const ends = [];
+  DATA.runs.forEach(r => {
+    const ys = seriesFor(r, loc), pts = [];
+    r.minutes.forEach((mi, i) => { if (ys[i] != null && mi >= x0 && mi <= x1) pts.push([X(mi), Y(ys[i])]); });
+    svg.append(svgEl("path", { d: "M" + pts.map(p => p.join(",")).join("L"), fill: "none", stroke: css(COND[r.key]), "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const last = pts[pts.length - 1]; ends.push({ r, y: last[1], v: ys[r.minutes.indexOf(29)] });
+    svg.append(svgEl("circle", { cx: last[0], cy: last[1], r: 4, fill: css(COND[r.key]), stroke: "#fff", "stroke-width": 2 }));
+  });
+  // direct labels at line ends, nudged apart so they never overlap
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+  ends.forEach(e => {
+    const t = svgEl("text", { x: X(29) + 10, y: e.y + 4, "font-size": 12, fill: css("--ink2") });
+    t.textContent = `${e.r.label} ${e.v.toFixed(1)}%`; svg.append(t);
+  });
+  const cross = svgEl("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" }); svg.append(cross);
+  const hit = svgEl("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }); svg.append(hit);
+  box.prepend(svg);
+  geom = { X, m, W, cross, svg };
+  const show = ev => {
+    const p = svg.getBoundingClientRect(), sx = (ev.clientX - p.left) * W / p.width;
+    const mi = Math.max(0, Math.min(29, Math.round((sx - m.l) / (W - m.l - m.r) * 29)));
+    cross.setAttribute("x1", X(mi)); cross.setAttribute("x2", X(mi)); cross.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("b", "", `샤워 후 ${mi}분`));
+    DATA.runs.forEach(r => {
+      const v = seriesFor(r, loc)[r.minutes.indexOf(mi)];
+      const row = el("div"); const d = el("span", "dot"); d.style.background = css(COND[r.key]); d.style.marginRight = "6px";
+      row.append(d, document.createTextNode(`${r.label}  ${v == null ? "–" : v.toFixed(1) + "%"}`)); tip.append(row);
+    });
+    tip.hidden = false;
+    const left = (X(mi) / W) * p.width;
+    tip.style.left = Math.min(Math.max(0, left + 12), p.width - tip.offsetWidth) + "px"; tip.style.top = "8px";
+  };
+  hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+}
+
+// table: minutes until < 80 % and RH at 29 min, per condition x location
+function table() {
+  const t = document.getElementById("dry");
+  const hr = el("tr"); hr.append(el("th", "", "조건"), ...DATA.locations.map(l => el("th", "num", l.label)), el("th", "num", "화장실 평균 (29분)"));
+  t.tHead.replaceChildren(hr);
+  t.tBodies[0].replaceChildren(...DATA.runs.map(r => {
+    const tr = el("tr"), c0 = el("td"), k = el("span", "key"); k.style.borderColor = css(COND[r.key]); k.style.marginRight = "8px";
+    c0.append(k, document.createTextNode(r.label)); tr.append(c0);
+    const i29 = r.minutes.indexOf(29);
+    r.rh.forEach(col => {
+      const hitMin = r.minutes.find((mi, i) => col[i] != null && col[i] < 80);
+      const td = el("td", "num");
+      td.append(hitMin != null ? el("span", "pill dry", `${hitMin}분`) : el("span", "pill wet", "30분 넘게"),
+        document.createTextNode(` · ${col[i29].toFixed(1)}%`));
+      tr.append(td);
+    });
+    tr.append(el("td", "num", `${r.rh_mean[i29].toFixed(1)}%`));
+    return tr;
+  }));
+}
+
+// Blender 5 / 29 min toggle
+const blt = document.getElementById("blt");
+blt.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  blt.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.querySelectorAll("img[data-key]").forEach(img => { img.src = `blender_${img.dataset.key}_${b.dataset.v}min.webp`; });
+});
+
+draw(); table();
+let lastW = box.clientWidth;
+new ResizeObserver(() => { if (box.clientWidth !== lastW) { lastW = box.clientWidth; draw(); } }).observe(box);
+</script>
