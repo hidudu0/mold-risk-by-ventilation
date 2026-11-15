@@ -1,75 +1,77 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study Climate Live</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="vendor/uPlot.min.css">
+<!-- Nanum Gothic ships with macOS; Google Fonts only when it is missing and online -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap">
 <style>
 :root {
   color-scheme: light;
-  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
-  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,.10); --wash: rgba(11,11,11,.05);
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
-  --good: #006300; --warn-bg: #fab219; --warn-ink: #0b0b0b; --crit: #d03b3b;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
-    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,.10); --wash: rgba(255,255,255,.06);
-    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-    --good: #0ca30c; --crit: #e66767;
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
-  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,.10); --wash: rgba(255,255,255,.06);
-  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-  --good: #0ca30c; --crit: #e66767;
+  --ink: #23262f; --ink2: #4d5260; --muted: #7c8191;
+  --grid: rgba(60,70,100,.10); --axis: rgba(60,70,100,.22); --border: rgba(255,255,255,.75); --wash: rgba(255,255,255,.55);
+  --glass: rgba(255,255,255,.42); --glass-strong: rgba(255,255,255,.62);
+  --shadow: 0 10px 30px rgba(70,80,140,.10), 0 1px 2px rgba(70,80,140,.06);
+  /* pastel series: sensors s1-s4, conditions r1-r4 (deep enough to read as 2.5 px lines on the glass) */
+  --s1: #6f9fe0; --s2: #ee8f6f; --s3: #5fbf99; --s4: #e0ad4f;
+  --r1: #9b8be0; --r2: #e58bb2; --r3: #4fb6c4; --r4: #b5a37a;
+  --good: #2f8a4c; --warn-bg: #ffd88a; --warn-ink: #3a2a00; --crit: #c94a4a;
+  --font: "NanumGothic", "Nanum Gothic", system-ui, -apple-system, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--ink);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
-h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
-.sub { color: var(--ink2); margin-top: 2px; }
+body { margin: 0; color: var(--ink); font: 14px/1.5 var(--font); min-height: 100vh;
+  background:
+    radial-gradient(1100px 700px at 8% -10%, #dfe7ff 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 10%, #ffe3ec 0%, transparent 55%),
+    radial-gradient(900px 700px at 40% 110%, #dcf5ec 0%, transparent 60%),
+    #f3f4f9;
+  background-attachment: fixed; }
+main { max-width: 1120px; margin: 0 auto; padding: 28px 16px 56px; }
+h1 { font-size: 22px; font-weight: 800; margin: 0; letter-spacing: -.01em; }
+.sub { color: var(--ink2); margin-top: 4px; }
 #status { font-variant-numeric: tabular-nums; }
 #status.bad { color: var(--crit); }
+.glass { background: var(--glass); border: 1px solid var(--border); border-radius: 22px;
+  backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.35); }
 .filters { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin: 18px 0 4px; }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
-.seg button { font: inherit; color: var(--ink2); background: none; border: 0; padding: 6px 12px; cursor: pointer; }
-.seg button + button { border-left: 1px solid var(--border); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 20px; background: var(--glass); border: 1px solid var(--border);
+  backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 2px 8px rgba(70,80,140,.08); }
+.seg button { font: inherit; color: var(--ink2); background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .seg button:hover { background: var(--wash); }
-.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; background: var(--wash); }
+.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 700; background: var(--glass-strong);
+  box-shadow: 0 1px 4px rgba(70,80,140,.15), inset 0 1px 0 #fff; }
+.seg button:focus-visible { outline: 2px solid var(--s1); outline-offset: 1px; }
 .flabel { color: var(--muted); font-size: 12px; margin-right: 6px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 12px; }
-.card h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.card { padding: 16px 18px; margin-top: 14px; }
+.card h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
 .card h2 small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.card .filters { margin: 4px 0 10px; }
 .tablewrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 10px 6px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
-td { padding: 6px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { text-align: left; font-weight: 700; color: var(--muted); font-size: 12px; padding: 4px 10px 6px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
 td.num, th.num { text-align: right; }
 tr.stale td { color: var(--muted); }
-.key { display: inline-block; width: 22px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 8px; }
-.key.hi { border-top-style: dashed; }
-.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 7px; border-radius: 999px; margin-left: 8px; }
+.key { display: inline-block; width: 22px; height: 0; border-top: 3px solid; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 8px; }
 .pill.ok { color: var(--good); }
-.pill.warn { background: var(--warn-bg); color: var(--warn-ink); font-weight: 600; }
-.legendkey { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink2); font-size: 13px; margin-top: 16px; }
+.pill.warn { background: var(--warn-bg); color: var(--warn-ink); font-weight: 700; }
+.legendkey { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink2); font-size: 13px; margin-top: 16px; padding: 0 4px; }
 .chart { position: relative; min-height: 240px; }
 .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 .u-legend { font-size: 12px; color: var(--ink2); text-align: left; margin-top: 4px; }
-.u-legend .u-value { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.u-legend .u-value { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .u-legend th { color: var(--ink2); font-weight: 400; border: 0; padding: 0; }
 .u-legend td { border: 0; padding: 0; }
 .u-legend .u-series { padding: 1px 8px 1px 0; }
-.u-legend .u-marker { width: 16px !important; height: 0 !important; background: none !important; border-width: 2px 0 0 0 !important; margin-right: 5px; vertical-align: middle; }
-.u-legend .u-series.hi .u-marker { border-style: dashed !important; }
-.foot { color: var(--muted); font-size: 12px; margin-top: 16px; }
+.u-legend .u-marker { width: 16px !important; height: 0 !important; background: none !important; border-width: 3px 0 0 0 !important; margin-right: 5px; vertical-align: middle; }
+.foot { color: var(--muted); font-size: 12px; margin-top: 18px; padding: 0 4px; }
 </style>
 </head>
 <body>
@@ -81,12 +83,9 @@ tr.stale td { color: var(--muted); }
     <span><span class="flabel">범위</span><span class="seg" id="range">
       <button data-v="600">10분</button><button data-v="3600" aria-pressed="true">1시간</button><button data-v="21600">6시간</button><button data-v="0">전체</button>
     </span></span>
-    <span><span class="flabel">높이</span><span class="seg" id="height">
-      <button data-v="all" aria-pressed="true">전체</button><button data-v="lo">1.1 m</button><button data-v="hi">2.0 m</button>
-    </span></span>
   </div>
 
-  <section class="card">
+  <section class="card glass">
     <h2>최신값 <small>센서별 마지막 수신값 · 40초 넘게 소식이 없으면 끊김</small></h2>
     <div class="tablewrap"><table>
       <thead><tr><th>위치</th><th>높이</th><th class="num">온도 °C</th><th class="num">습도 %RH</th><th class="num">CO₂ ppm</th><th class="num">마지막 수신</th></tr></thead>
@@ -96,11 +95,26 @@ tr.stale td { color: var(--muted); }
 
   <div class="legendkey" id="key"></div>
 
-  <section class="card"><h2>온도 <small>°C</small></h2><div class="chart" id="c-T"></div></section>
-  <section class="card"><h2>습도 <small>%RH</small></h2><div class="chart" id="c-RH"></div></section>
-  <section class="card"><h2>CO₂ <small>ppm · 점선 1000 ppm = 실내공기질 유지기준</small></h2><div class="chart" id="c-CO2"></div></section>
+  <section class="card glass"><h2>온도 <small>°C</small></h2><div class="chart" id="c-T"></div></section>
+  <section class="card glass"><h2>습도 <small>%RH</small></h2><div class="chart" id="c-RH"></div></section>
+  <section class="card glass"><h2>CO₂ <small>ppm · 점선 1000 ppm = 실내공기질 유지기준</small></h2><div class="chart" id="c-CO2"></div></section>
 
-  <div class="foot">5초마다 갱신 · 그래프 위에 마우스를 올리면 그 시각의 모든 센서 값이 범례에 표시됨 · 범례 항목을 누르면 숨김/표시</div>
+  <section class="card glass">
+    <h2>조건 비교 <small>샤워가 끝난 시각 = 0분 · 1분 평균 · 습도의 점선 80% = 곰팡이 기준</small></h2>
+    <div class="filters">
+      <span><span class="flabel">값</span><span class="seg" id="cmp-var">
+        <button data-v="RH" aria-pressed="true">습도</button><button data-v="T">온도</button><button data-v="CO2">CO₂</button>
+      </span></span>
+      <span><span class="flabel">위치</span><span class="seg" id="cmp-sensor"></span></span>
+    </div>
+    <div class="chart" id="c-cmp"></div>
+    <h2 style="margin-top:14px">습도가 80% 아래로 내려간 시각 <small>샤워 끝난 뒤 · 아직 안 내려갔으면 "N분째 80% 이상"</small></h2>
+    <div class="tablewrap"><table>
+      <thead id="cmp-head"></thead><tbody id="cmp-table"></tbody>
+    </table></div>
+  </section>
+
+  <div class="foot">모든 값은 offsets.json 보정 적용 (process.py와 같음) · 5초마다 갱신 · 그래프 위에 마우스를 올리면 그 시각의 모든 센서 값이 범례에 표시됨 · 범례 항목을 누르면 숨김/표시</div>
 </main>
 
 <script src="vendor/uPlot.iife.min.js"></script>
@@ -113,14 +127,14 @@ const VARS = [
 ];
 let SENS = [];            // [{id, board, slot, name, colorVar}]
 const store = {};         // id -> {x:[], CO2:[], T:[], RH:[]}
-let last = 0, range = 3600, height = "all";
+let last = 0, range = 3600;
 const charts = {};
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 async function init() {
-  const cfg = await (await fetch("config.json")).json();
+  const cfg = await (await fetch("config.json", { cache: "no-cache" })).json();  // config.json changes between runs
   const heights = Object.keys(cfg.heights);
   Object.entries(cfg.boards).forEach(([board, b], i) => {
     for (const slot of heights) {
@@ -135,16 +149,93 @@ async function init() {
     const s = el("span"); const k = el("span", "key"); k.style.borderTopColor = `var(--s${i + 1})`;
     s.append(k, document.createTextNode(`${b.label} (${board})`)); key.append(s);
   });
-  for (const [slot, txt] of [["lo", "실선 1.1 m"], ["hi", "점선 2.0 m"]]) {
-    const s = el("span"); const k = el("span", "key " + slot); k.style.borderTopColor = "var(--ink2)";
-    s.append(k, document.createTextNode(txt)); key.append(s);
-  }
   bindSeg("range", v => { range = +v; render(); });
-  bindSeg("height", v => { height = v; applyHeight(); });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rebuild);
-  addEventListener("resize", () => Object.entries(charts).forEach(([k, u]) => u.setSize(size(k))));
+  const cs = document.getElementById("cmp-sensor");
+  SENS.forEach((s, i) => { const b = el("button", "", s.label); b.dataset.v = s.id; b.setAttribute("aria-pressed", i === 0); cs.append(b); });
+  cmpSensor = SENS[0]?.id;
+  bindSeg("cmp-var", v => { cmpVar = v; renderCmp(); });
+  bindSeg("cmp-sensor", v => { cmpSensor = v; renderCmp(); });
+  addEventListener("resize", () => {
+    Object.entries(charts).forEach(([k, u]) => u.setSize(size(k)));
+    cmpChart?.setSize(size("cmp"));
+  });
   poll();
   setInterval(poll, POLL_MS);
+  loadRuns();
+  setInterval(loadRuns, CMP_POLL_MS);  // the run being recorded keeps growing
+}
+
+// ---- condition comparison: one line per run, x = minutes after the shower ended ----
+const CMP_POLL_MS = 30000, CMP_FROM = -5, CMP_TO = 60, MOLD_RH = 80;
+const COL = { CO2: 3, T: 4, RH: 5 };  // /api rows: [unix, board, slot, CO2, T, RH]
+let RUNS = [], cmpVar = "RH", cmpSensor = null, cmpChart = null;
+
+async function loadRuns() {
+  try {
+    const runs = (await (await fetch("/api/runs", { cache: "no-cache" })).json()).sort((a, b) => a.shower_end - b.shower_end);
+    for (const r of runs) r.rows = (await (await fetch(`/api/run?name=${encodeURIComponent(r.name)}`)).json()).rows;
+    RUNS = runs;
+    renderCmp();
+  } catch (e) { /* the live status line already reports a dead server */ }
+}
+
+function perMinute(run, id, col) {  // -> Map(minute -> mean value)
+  const bins = new Map();
+  for (const row of run.rows) {
+    if (`${row[1]}/${row[2]}` !== id) continue;
+    const m = Math.floor((row[0] - run.shower_end) / 60);
+    if (m < CMP_FROM || m > CMP_TO) continue;
+    const b = bins.get(m) || [0, 0]; b[0] += row[col]; b[1]++; bins.set(m, b);
+  }
+  return new Map([...bins].map(([m, [sum, n]]) => [m, sum / n]));
+}
+
+function dryMinute(run, id) {  // first minute >= 0 below MOLD_RH; null + last minute seen if not yet
+  const rh = perMinute(run, id, COL.RH), mins = [...rh.keys()].filter(m => m >= 0).sort((a, b) => a - b);
+  const hit = mins.find(m => rh.get(m) < MOLD_RH);
+  return { hit, lastMin: mins[mins.length - 1] };
+}
+
+function renderCmp() {
+  const box = document.getElementById("c-cmp");
+  cmpChart?.destroy(); cmpChart = null;
+  if (!RUNS.length) { box.replaceChildren(el("div", "empty", "비교할 실험이 없음 · data/run_*/run.json 확인")); renderCmpTable(); return; }
+  const series = RUNS.map(r => perMinute(r, cmpSensor, COL[cmpVar]));
+  const xs = [...new Set(series.flatMap(m => [...m.keys()]))].sort((a, b) => a - b);
+  const data = [xs, ...series.map(m => xs.map(x => m.has(x) ? m.get(x) : null))];
+  const dec = cmpVar === "CO2" ? 0 : 1;
+  const axis = { stroke: css("--muted"), font: "12px NanumGothic, 'Nanum Gothic', system-ui, sans-serif",
+    grid: { stroke: css("--grid"), width: 1 }, ticks: { stroke: css("--axis"), width: 1, size: 4 } };
+  box.replaceChildren();
+  cmpChart = new uPlot({
+    ...size("cmp"),
+    scales: { x: { time: false } },
+    axes: [{ ...axis, values: (u, ts) => ts.map(t => `${t}분`) }, { ...axis, size: 48, values: (u, ys) => ys.map(y => y.toFixed(dec)) }],
+    series: [{ label: "샤워 후", value: (u, x) => x == null ? "–" : `${x}분` },
+      ...RUNS.map((r, i) => ({ label: r.name === "current" ? `${r.label} (측정 중)` : r.label, stroke: css(`--r${i % 4 + 1}`),
+        width: 2.5, spanGaps: true, points: { show: false }, value: (u, y) => y == null ? "–" : y.toFixed(dec) }))],
+    hooks: cmpVar !== "RH" ? {} : { draw: [u => {  // mold threshold
+      const y = u.valToPos(MOLD_RH, "y", true), { left, width, top, height: h } = u.bbox;
+      if (y < top || y > top + h) return;
+      const c = u.ctx; c.save(); c.strokeStyle = css("--crit"); c.setLineDash([5, 5]); c.lineWidth = devicePixelRatio;
+      c.beginPath(); c.moveTo(left, y); c.lineTo(left + width, y); c.stroke(); c.restore();
+    }] },
+  }, data, box);
+  renderCmpTable();
+}
+
+function renderCmpTable() {
+  const head = document.getElementById("cmp-head"), body = document.getElementById("cmp-table");
+  const hr = el("tr"); hr.append(el("th", "", "조건"), ...SENS.map(s => el("th", "num", s.label))); head.replaceChildren(hr);
+  body.replaceChildren(...RUNS.map((r, i) => {
+    const tr = el("tr"), c0 = el("td"), k = el("span", "key"); k.style.borderTopColor = `var(--r${i % 4 + 1})`;
+    c0.append(k, document.createTextNode(r.name === "current" ? `${r.label} (측정 중)` : r.label)); tr.append(c0);
+    for (const s of SENS) {
+      const { hit, lastMin } = dryMinute(r, s.id);
+      tr.append(el("td", "num", hit != null ? `${hit}분` : lastMin != null ? `${lastMin}분째 80% 이상` : "–"));
+    }
+    return tr;
+  }));
 }
 
 function bindSeg(id, fn) {
@@ -217,7 +308,7 @@ function dataFor(v) {
 function size(k) { return { width: document.getElementById("c-" + k).clientWidth, height: 220 }; }
 
 function makeChart(v, data) {
-  const axis = { stroke: css("--muted"), font: "12px system-ui, sans-serif",
+  const axis = { stroke: css("--muted"), font: "12px NanumGothic, 'Nanum Gothic', system-ui, sans-serif",
     grid: { stroke: css("--grid"), width: 1 }, ticks: { stroke: css("--axis"), width: 1, size: 4 } };
   const fmt = (u, y) => y == null ? "–" : y.toFixed(v.dec);
   const opts = {
@@ -230,8 +321,8 @@ function makeChart(v, data) {
     }) }, { ...axis, size: 48, values: (u, ys) => ys.map(y => y.toFixed(v.key === "CO2" ? 0 : 1)) }],
     series: [
       { label: "시각", value: (u, x) => x == null ? "–" : fmtTime(x) },
-      ...SENS.map(s => ({ label: s.name, stroke: css(s.colorVar), width: 2, dash: s.slot === "hi" ? [6, 4] : undefined,
-        spanGaps: false, points: { show: false }, value: fmt, show: height === "all" || height === s.slot })),
+      ...SENS.map(s => ({ label: s.name, stroke: css(s.colorVar), width: 2.5, dash: s.slot === "hi" ? [6, 4] : undefined,
+        spanGaps: false, points: { show: false }, value: fmt })),
     ],
     hooks: v.key !== "CO2" ? {} : { draw: [u => {  // CO2 reference line
       const y = u.valToPos(CO2_LIMIT, "y", true), { left, width, top, height: h } = u.bbox;
@@ -253,15 +344,11 @@ function render() {
     if (!any) { document.getElementById("c-" + v.key).replaceChildren(el("div", "empty", "아직 데이터 없음")); continue; }
     const data = dataFor(v);
     if (charts[v.key]) charts[v.key].setData(data); else charts[v.key] = makeChart(v, data);
+    const now = Date.now() / 1000;  // the x axis spans the chosen window, not just the data in it
+    if (range) charts[v.key].setScale("x", { min: now - range, max: now });
   }
 }
 
-function applyHeight() {
-  for (const u of Object.values(charts))
-    SENS.forEach((s, i) => u.setSeries(i + 1, { show: height === "all" || height === s.slot }));
-}
-
-function rebuild() { for (const k in charts) { charts[k].destroy(); delete charts[k]; } render(); }
 
 init();
 </script>

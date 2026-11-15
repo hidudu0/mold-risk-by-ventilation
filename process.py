@@ -219,6 +219,9 @@ def process(files, cfg, out, offsets=None, event=None):
     # gradient.csv (Q2): per board, hi minus lo
     grad_rows, grad_mean = [], {}
     for b, p in cfg["boards"].items():
+        if f"{b}/hi" not in ids:  # one sensor per board: no gradient
+            grad_mean[b] = np.nan
+            continue
         lo, hi = ids.index(f"{b}/lo"), ids.index(f"{b}/hi")
         g = (V["T"][:, hi] - V["T"][:, lo]) / (P[hi, 2] - P[lo, 2])
         grad_mean[b] = np.nanmean(g) if (~np.isnan(g)).any() else np.nan
@@ -331,6 +334,7 @@ def test():
     at = np.array([[1.0, 0.7, 1.1]])  # just outside the glass
     assert interp(Pb, np.array([30.0, 20.0]), at, "idw", 2, bar)[0] < interp(Pb, np.array([30.0, 20.0]), at, "idw", 2)[0] - 3
     cfg = json.loads((HERE / "config.json").read_text())
+    cfg["heights"].setdefault("hi", 2.0)  # the bathroom uses one sensor per board; keep testing the 2-height gradient
     ids, _, P = sensors(cfg)
     d = Path(tempfile.mkdtemp())
     t0 = datetime(2026, 11, 10, 15, 0).timestamp()
