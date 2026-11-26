@@ -1,0 +1,281 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>화장실 곰팡이 경고 지도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap">
+<style>
+/* Same light liquid-glass language as the report (index.html). 3D view left, cleaning list right. */
+:root {
+  color-scheme: light;
+  --ink: #23262f; --ink2: #4d5260; --muted: #6f7484; --edge: rgba(255,255,255,.78);
+  --glass: rgba(255,255,255,.5); --glass-strong: rgba(255,255,255,.75);
+  --shadow: 0 10px 30px rgba(70,80,140,.10), 0 1px 2px rgba(70,80,140,.06);
+  --c-closed: #7d70d8; --c-fan: #ee8a5f; --c-open: #2bb197;
+  --l0: #7a1d17; --l1: #d9534a; --l2: #f0b44c; --l3: #9aa3b5;
+  --page: #f3f4f9;
+  --font: "Nanum Gothic", "NanumGothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 15px/1.6 var(--font); background: var(--page);
+  background-image: radial-gradient(1100px 700px at 8% -10%, #dfe7ff 0%, transparent 60%), radial-gradient(900px 600px at 100% 10%, #ffe3ec 0%, transparent 55%);
+  background-attachment: fixed; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 14px; }
+.glass { background: var(--glass); border: 1px solid var(--edge); border-radius: 22px; box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.9); }
+header { padding: 20px 22px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+h1 { font-size: clamp(22px, 3.6vw, 30px); margin: 2px 0 6px; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
+p { margin: 0 0 8px; max-width: 72ch; }
+.small { font-size: 13px; color: var(--muted); }
+.alert { margin-top: 12px; padding: 12px 14px; border-radius: 16px; font-weight: 700; display: flex; gap: 10px; align-items: flex-start; }
+.alert.bad { background: rgba(217,83,74,.12); border: 1px solid rgba(217,83,74,.4); color: #6d1f1a; }
+.alert.ok { background: rgba(43,177,151,.12); border: 1px solid rgba(43,177,151,.4); color: #154f43; }
+.alert .ico { font-size: 20px; line-height: 1.2; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 20px; background: var(--glass); border: 1px solid var(--edge); }
+.seg button { font: inherit; font-size: 13px; color: var(--ink2); background: none; border: 0; padding: 6px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.seg button[aria-pressed="true"] { color: var(--ink); font-weight: 700; background: var(--glass-strong); box-shadow: 0 1px 4px rgba(70,80,140,.15); }
+.seg button:focus-visible { outline: 2px solid var(--c-closed); outline-offset: 1px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; }
+.flabel { color: var(--muted); font-size: 12px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; }
+.view { position: relative; min-height: 520px; overflow: hidden; padding: 0; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 22px; touch-action: none; }
+.legend { position: absolute; left: 12px; bottom: 12px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.85); border: 1px solid var(--edge); font-size: 12px; }
+.legend .bar { width: 220px; height: 10px; border-radius: 5px; margin: 4px 0 2px; }
+.legend .ticks { display: flex; justify-content: space-between; color: var(--ink2); }
+.hint { position: absolute; right: 12px; top: 12px; font-size: 12px; color: var(--ink2); background: rgba(255,255,255,.8); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); }
+.list { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.spot { display: grid; grid-template-columns: 30px 1fr auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: 14px;
+  background: rgba(255,255,255,.62); border: 1px solid var(--edge); cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; }
+.spot:hover, .spot[aria-current="true"] { background: rgba(255,255,255,.95); box-shadow: 0 2px 10px rgba(70,80,140,.15); }
+.spot:focus-visible { outline: 2px solid var(--c-closed); }
+.num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px; grid-row: span 2; }
+.spot .nm { font-weight: 700; font-size: 14px; line-height: 1.35; }
+.spot .sub { grid-column: 2 / 4; font-size: 12px; color: var(--ink2); }
+.badge { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.tips { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink2); }
+footer { color: var(--muted); font-size: 12px; padding: 0 4px; }
+a { color: #4c3fa8; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .view { min-height: 420px; } .legend .bar { width: 160px; } }
+</style>
+
+<main>
+  <header class="glass">
+    <div class="eyebrow">STUDY CLIMATE · 화장실 곰팡이 경고 지도</div>
+    <h1>어디부터 닦아야 할까</h1>
+    <p>측정한 습도·온도를 곰팡이 모델(VTT)에 넣어, 지금처럼 <b>하루 한 번 샤워하고 8주</b>가 지났을 때 화장실 벽·바닥·천장의 곰팡이 지수를 3D 스캔 위에 칠했습니다. 번호는 청소 순서(심각한 곳부터)입니다.</p>
+    <div class="controls">
+      <span class="flabel">샤워 후 습관</span>
+      <span class="seg" id="cond" role="group" aria-label="샤워 후 환기 습관"></span>
+    </div>
+    <div class="alert" id="alert" role="status"></div>
+  </header>
+
+  <div class="layout">
+    <section class="glass view" aria-label="화장실 3D 곰팡이 지도">
+      <canvas id="gl" aria-label="화장실 3D 스캔 위 곰팡이 지수 색. 끌어서 돌리고, 휠이나 두 손가락으로 확대합니다."></canvas>
+      <div class="hint">끌어서 돌리기 · 휠로 확대</div>
+      <div class="legend" aria-hidden="true">
+        <div>8주 뒤 곰팡이 지수</div>
+        <div class="bar" id="lbar"></div>
+        <div class="ticks"><span>0</span><span>0.3 주의</span><span>1 자람</span><span>3 보임</span><span>6</span></div>
+      </div>
+    </section>
+    <section class="glass list" aria-labelledby="h-list">
+      <h2 id="h-list">청소 순서</h2>
+      <div id="spots"></div>
+      <ul class="tips" id="tips"></ul>
+    </section>
+  </div>
+
+  <section class="glass" style="padding:16px 20px">
+    <h2>어떻게 계산했나 · 가정</h2>
+    <ul class="tips" style="margin:0">
+      <li>벽·바닥·천장과 유리 가림막 양면을 4 cm 간격 점으로 나누고, 각 점의 공기 온도·습도를 센서 4개 값으로 보간했습니다(유리 가림막은 공기가 위로만 넘어간다고 계산).</li>
+      <li>샤워 후 30분은 실측, 그 뒤는 지수함수로 이어 붙인 추정이며 습도는 평소 62%로 돌아간다고 놓았습니다.</li>
+      <li id="as-surf"></li>
+      <li id="as-splash"></li>
+      <li>곰팡이가 잘 자라는 면(비누 때 낀 실리콘·줄눈)을 기준으로 계산했습니다. 칸 하나(30 cm)의 상위 25% 값으로 순위를 매기고, 한 면에서 두 곳까지만 골랐습니다.</li>
+      <li><b>문 닫음</b>에서 변기 쪽이 1위인 것은 변기 뒤 센서가 30분 동안 거의 마르지 않아 하루 내내 젖어 있다고 가정했기 때문입니다. 실제보다 크게 나왔을 수 있어, 변기 뒤 건조 시간을 길게 재 보면 바로 확인할 수 있습니다.</li>
+    </ul>
+  </section>
+  <footer>데이터: data/run_2026-11-15_* · 처리: mold_map.py (mold.py VTT 모델, Ojanen 외 2010) · 3D: scan/bathroom_clean.glb (Polycam) · <a href="index.html">실험 보고서로</a></footer>
+</main>
+
+<script src="mold_map_data.js"></script>
+<script src="mold_map_scan.js"></script>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+
+const D = window.MOLDMAP, R = D.room;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+const COND = { closed: "--c-closed", fan: "--c-fan", openfan: "--c-open" };
+const LV = [["--l0", "#fff"], ["--l1", "#fff"], ["--l2", "#4a3500"], ["--l3", "#fff"]];  // level colours (D.levels order)
+let ci = 0, current = -1;
+
+// room (x right, y depth, z up) -> three (x, z, -y): the glTF scan is stored that way
+const V = p => new THREE.Vector3(p[0], p[2], -p[1]);
+
+// colour scale: transparent below 0.05, then yellow -> orange -> red -> dark red by mold index
+const STOPS = [[0, [255, 230, 140]], [0.3, [246, 190, 80]], [1, [232, 120, 60]], [3, [205, 45, 40]], [6, [110, 15, 15]]];
+function rgba(m) {
+  let i = 1; while (i < STOPS.length - 1 && m > STOPS[i][0]) i++;
+  const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], t = Math.max(0, Math.min(1, (m - a) / (b - a)));
+  const c = ca.map((v, k) => Math.round(v + (cb[k] - v) * t));
+  const alpha = m < 0.05 ? 0 : Math.min(0.88, 0.25 + 0.63 * Math.min(1, m / 3));
+  return [...c, Math.round(alpha * 255)];
+}
+document.getElementById("lbar").style.background = `linear-gradient(90deg, ${[0, .3, 1, 3, 6].map((m, i) => `rgb(${rgba(Math.max(m, .06)).slice(0, 3)}) ${[0, 10, 30, 65, 100][i]}%`).join(",")})`;
+
+// three.js scene
+const canvas = document.getElementById("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(45, 1, 0.05, 50);
+const center = V([R.x / 2, R.y / 2, R.z / 2 - 0.2]);
+cam.position.copy(center).add(new THREE.Vector3(2.2, 2.4, 3.6));
+const ctl = new OrbitControls(cam, canvas);
+ctl.target.copy(center); ctl.enableDamping = true; ctl.minDistance = 0.8; ctl.maxDistance = 9;
+scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+
+// scan (unlit look, back faces hidden = dollhouse view)
+const raw = Uint8Array.from(atob(window.SCAN_B64), c => c.charCodeAt(0)).buffer;
+const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
+new GLTFLoader().setDRACOLoader(draco).parse(raw, "", g => {
+  g.scene.traverse(o => { if (!o.isMesh) return;
+    const old = o.material;
+    o.material = new THREE.MeshBasicMaterial({ map: old.map || null, color: old.map ? 0x9a9a9a : old.color, side: THREE.FrontSide });
+    o.renderOrder = 0; });
+  scene.add(g.scene);
+}, err => console.error("scan", err));
+
+// glass partition outline + sensors
+for (const f of Object.values(D.fixtures)) {
+  const lo = V(f.lo), hi = V(f.hi), box = new THREE.Box3().setFromPoints([lo, hi]);
+  const geo = new THREE.BoxGeometry(...box.getSize(new THREE.Vector3()).toArray());
+  const mesh = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: f.kind === "glass" ? 0x5fa8c0 : 0x9aa3ad }));
+  mesh.position.copy(box.getCenter(new THREE.Vector3())); scene.add(mesh);
+}
+for (const s of D.sensors) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: 0x3b82c4 }));
+  m.position.copy(V(s.p)); scene.add(m);
+}
+
+// one textured quad per surface; its inward normal decides when it is visible (dollhouse)
+const overlays = D.faces.map(f => {
+  const cv = document.createElement("canvas"); cv.width = f.nu; cv.height = f.nv;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.LinearFilter;
+  const corner = (u, v) => { const p = [0, 0, 0]; p[f.axis] = f.value + f.sign * 0.012; p[f.u] = u; p[f.v] = v; return V(p); };
+  const pts = [corner(0, 0), corner(f.umax, 0), corner(f.umax, f.vmax), corner(0, f.vmax)];
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));  // u -> canvas x, v -> canvas y
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 2; scene.add(mesh);
+  const n = [0, 0, 0]; n[f.axis] = f.sign;
+  return { f, cv, tex, mesh, normal: V(n).normalize(), at: V((() => { const p = [R.x / 2, R.y / 2, R.z / 2]; p[f.axis] = f.value; return p; })()) };
+});
+function paint() {
+  const C = D.conds[ci];
+  overlays.forEach((o, fi) => {
+    const ctx = o.cv.getContext("2d"), img = ctx.createImageData(o.f.nu, o.f.nv), M = C.M[fi];
+    for (let i = 0; i < o.f.nu; i++) for (let j = 0; j < o.f.nv; j++) {
+      const k = (j * o.f.nu + i) * 4;  // canvas row j = v (flipY off below keeps v up)
+      img.data.set(rgba(M[i * o.f.nv + j]), k);
+    }
+    ctx.putImageData(img, 0, 0); o.tex.flipY = false; o.tex.needsUpdate = true;
+  });
+}
+
+// numbered markers
+const markers = new THREE.Group(); scene.add(markers);
+function markerTex(n, color, fg) {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fill();
+  x.fillStyle = color; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.fill();
+  x.fillStyle = fg; x.font = "800 64px Nanum Gothic, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(n, 64, 68);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function inward(p) {  // nudge a spot 10 cm into the room so the pin floats in front of its surface
+  const q = [...p], d = [[0, p[0]], [0, R.x - p[0]], [1, p[1]], [1, R.y - p[1]], [2, p[2]], [2, R.z - p[2]]];
+  d.forEach(([ax, dd], i) => { if (dd < 0.02) q[ax] += i % 2 ? -0.1 : 0.1; });
+  return q;
+}
+
+// UI
+const condSeg = document.getElementById("cond");
+D.conds.forEach((c, i) => { const b = el("button"); b.setAttribute("aria-pressed", i === ci); const d = el("span", "dot"); d.style.background = css(COND[c.key]);
+  b.append(d, document.createTextNode(c.label)); b.onclick = () => { ci = i; condSeg.querySelectorAll("button").forEach((x, k) => x.setAttribute("aria-pressed", k === i)); update(); }; condSeg.append(b); });
+document.getElementById("as-surf").textContent = `벽·천장 표면은 공기보다 ${D.assume.dT} °C, 두 면이 만나는 모서리(${D.assume.corner_m * 100} cm 안)는 ${D.assume.dT + D.assume.dT_corner} °C 더 차갑다고 놓았습니다(아직 재지 않은 가정). 표면이 차가울수록 표면의 습도는 공기보다 높습니다.`;
+document.getElementById("as-splash").textContent = `샤워부스 안 ${D.assume.splash_top} m 아래는 물이 직접 튀므로, 그 자리 공기가 곰팡이 기준 아래로 마를 때까지 표면이 젖어 있다(습도 100%)고 놓았습니다.`;
+
+function update() {
+  const C = D.conds[ci];
+  paint();
+  // alert banner
+  const a = document.getElementById("alert"), bad = C.spots.length && C.spots[0].M >= 1;
+  a.className = "alert " + (bad ? "bad" : "ok");
+  a.replaceChildren(el("span", "ico", bad ? "⚠" : "✓"), el("span", "", bad
+    ? `이 습관이면 8주 뒤 화장실 표면의 ${C.area["자라는 중"]}%에서 곰팡이가 자라기 시작하고, ${C.area["눈에 보임"]}%는 눈에 보일 만큼 자랍니다. 아래 순서대로 닦고, 샤워 후 환풍기를 켜 주세요.`
+    : `이 습관이면 8주 뒤에도 곰팡이가 자랄 만한 곳이 거의 없습니다(가장 높은 곳도 지수 ${C.spots[0]?.M ?? 0}). 아래 순서는 그래도 상대적으로 먼저 젖는 곳입니다.`));
+  // list + markers
+  const box = document.getElementById("spots"); box.replaceChildren(); markers.clear();
+  C.spots.forEach((s, i) => {
+    const [, lab, act] = D.levels[s.level], [bg, fg] = LV[s.level];
+    const b = el("button", "spot"); b.type = "button";
+    const n = el("span", "num", s.rank); n.style.background = css(bg); n.style.color = fg;
+    const badge = el("span", "badge", lab); badge.style.background = css(bg); badge.style.color = fg;
+    b.append(n, el("span", "nm", s.name), badge, el("span", "sub", `곰팡이 지수 ${s.M.toFixed(2)}${act ? " · " + act : ""}`));
+    b.onclick = () => focus(i); box.append(b);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex(s.rank, css(bg), fg), depthTest: false }));
+    sp.scale.setScalar(0.13); sp.position.copy(V(inward(s.p))); sp.renderOrder = 5; sp.userData.i = i; markers.add(sp);
+  });
+  const tips = document.getElementById("tips");
+  tips.replaceChildren(...(C.spots[0]?.M >= 1
+    ? ["1–3번은 곰팡이 제거제로 닦고 완전히 말리기", "구석·바닥 줄눈은 솔로 문지르기 (색이 남으면 실리콘 교체)", "샤워 후 환풍기 최소 1시간 + 문 열어 두기"]
+    : ["샤워 후 물기 한 번 닦기 (특히 1–2번)", "환풍기는 샤워 후 최소 1시간"]).map(t => el("li", "", t)));
+  current = -1;
+}
+
+// fly the camera to a spot
+let fly = null;
+function focus(i) {
+  current = i;
+  document.querySelectorAll(".spot").forEach((b, k) => b.setAttribute("aria-current", k === i));
+  const s = D.conds[ci].spots[i], p = V(s.p);
+  // stay outside the room on the side the viewer is on (dollhouse), 2.6 m from the spot, looking at it
+  const dir = cam.position.clone().sub(center).setY(0).normalize().add(new THREE.Vector3(0, 0.55, 0)).normalize();
+  const to = p.clone().add(dir.multiplyScalar(2.6));
+  fly = { t: 0, fromPos: cam.position.clone(), fromTgt: ctl.target.clone(), toPos: to, toTgt: p };
+}
+const ray = new THREE.Raycaster();
+canvas.addEventListener("click", e => {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+  const hit = ray.intersectObjects(markers.children)[0]; if (hit) focus(hit.object.userData.i);
+});
+
+function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(canvas); resize();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+renderer.setAnimationLoop(() => {
+  if (fly) { fly.t = reduce ? 1 : Math.min(1, fly.t + 0.035); const e = 1 - (1 - fly.t) ** 3;
+    cam.position.lerpVectors(fly.fromPos, fly.toPos, e); ctl.target.lerpVectors(fly.fromTgt, fly.toTgt, e); if (fly.t >= 1) fly = null; }
+  ctl.update();
+  for (const o of overlays) o.mesh.visible = cam.position.clone().sub(o.at).dot(o.normal) > 0;  // hide surfaces seen from behind
+  renderer.render(scene, cam);
+});
+update();
+</script>
