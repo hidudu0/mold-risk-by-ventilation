@@ -13,6 +13,7 @@ Outputs in out/:
   points/points_NNNN.csv   sensors per frame (ParaView opens as time series -> TableToPoints)
   field.pvd + field/field_NNNN.vti   interpolated T,RH,Td,CO2 + dist to nearest sensor (m)
                  + wet_min = minutes so far with RH >= mold.rh_wet (last frame = mold-risk map)  (slices, volume)
+                 + mold_rate = VTT mold growth (index/day) if this T, RH lasted; mold_M = growth so far (mold.py)
 Mold (config "mold"): summary.csv adds RH_peak, wet_min (minutes RH >= rh_wet), dry_wet_min / dry_min
   (minutes from the RH peak until RH first drops below rh_wet / rh_dry; "never" = still above when the log ends).
 """
@@ -21,6 +22,8 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+
+from mold import growth_per_day
 
 HERE = Path(__file__).parent
 VARS = ["CO2", "T", "RH", "Td"]
@@ -270,12 +273,17 @@ def process(files, cfg, out, offsets=None, event=None):
     dist_all = dist(Q, P, bars)  # path length air travels (over the partition, not through it)
     pvd = []
     wet = np.zeros(len(Q))
+    grown = np.zeros(len(Q))
     for f in range(F):
         ok = ~np.isnan(V["T"][f])
         arrays = {k: interp(P, V[k][f], Q, cfg["method"], cfg["idw_power"], d=dist_all) for k in VARS}
         arrays["dist"] = dist_all[:, ok].min(1)  # far from any working sensor = less trustworthy (Q5)
         wet += (arrays["RH"] >= mold["rh_wet"]) * step / 60
         arrays["wet_min"] = wet.copy()  # minutes wet so far: the last frame is the mold-risk map
+        arrays["mold_rate"] = growth_per_day(arrays["T"], arrays["RH"])  # very sensitive surface, index/day
+        # shortcut: plain sum (k2 = 1, no decline) is exact only while M << 1; a full run uses mold.simulate
+        grown += arrays["mold_rate"] * step / 86400
+        arrays["mold_M"] = grown.copy()
         name = f"field/field_{f:04d}.vti"
         write_vti(out / name, dims, [ax[1] - ax[0] for ax in axes], arrays)
         pvd.append(f'<DataSet timestep="{times[f] - times[0]:g}" file="{name}"/>')
@@ -369,6 +377,7 @@ def test():
     nx, ny, nz = (int(round(cfg["room"][a] / cfg["grid_m"])) + 1 for a in "xyz")
     arr = root.find(".//DataArray[@Name='T']").text.split()
     assert len(arr) == nx * ny * nz
+    assert root.find(".//DataArray[@Name='mold_rate']") is not None  # RH 50 - x: below RHcrit -> rate 0
     assert root.find(".//DataArray[@Name='wet_min']") is not None and s["FoV-1/lo"][-3] == 0  # RH 50 - x: never wet
     assert len(list((d / "out/points").glob("*.csv"))) == 10
     print("test ok")
