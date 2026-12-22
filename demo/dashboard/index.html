@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Study Climate · 실시간 습도</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="bath/mold_sprites.js"></script>  <!-- 시연 영상 S4의 곰팡이 캐릭터 그림 (demo/video/s4_split2/mold.js 복사) -->
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="bLabels"></div>
+
+<header id="hud">
+  <span class="brand">STUDY CLIMATE</span>
+  <span>EC4218 · 기초시각화</span>
+  <span id="hudMode">CONNECTING</span>
+  <span id="hudSensors">SENSORS --</span>
+  <span id="hudFile">--</span>
+  <span id="hudNote"></span>
+  <span class="grow"></span>
+  <span id="hudClock">--</span>
+  <button id="setupBtn" title="현장 설정 (S)">SETUP · S</button>
+  <button id="langBtn" title="한국어 / English">EN</button>
+</header>
+
+<section id="counter" class="live-ui">
+  <div class="cap">ROOM AVG RH · 방 평균 상대습도</div>
+  <div class="big"><span id="rh">--</span><span class="unit">%</span></div>
+  <div id="status">--</div>
+  <div class="chips">
+    <button data-mode="cond" aria-pressed="true">결로 <b id="cond">--</b></button>
+    <button data-mode="mold" aria-pressed="false">곰팡이 가능성 <b id="mold">--</b></button>
+    <button id="moreBtn" aria-pressed="false">나머지 값</button>
+  </div>
+  <p id="pCond" class="pane">가장 위험한 곳 <b id="cWhere">--</b> · 이슬점 <b id="td2">--</b>°C · 벽 추정 <b id="ts">--</b>°C<br>벽이 이슬점보다 차가워지면 물이 맺힌다</p>
+  <p id="pMold" class="pane" hidden>가장 위험한 곳 <b id="mWhere">--</b> · 벽 표면 습도 추정 <b id="rhs">--</b>%<br>이 상태가 계속되면 <b id="mWhen">--</b><br>VTT 곰팡이 모델 · 가장 민감한 재질 기준</p>
+  <div id="pMore" class="pane stats" hidden>
+    <div><label>DEW POINT · 이슬점</label><b id="td">--</b><i>°C</i></div>
+    <div><label>ABS. HUMIDITY · 절대습도</label><b id="ah">--</b><i>g/m³</i></div>
+    <div><label>TEMP · 온도</label><b id="t">--</b><i>°C</i></div>
+    <div><label>CO₂</label><b id="co2">--</b><i>ppm</i></div>
+  </div>
+</section>
+
+<aside id="list" class="live-ui"></aside>
+
+<footer id="legend" class="live-ui">
+  <div class="cap" id="lgCap">--</div>
+  <div class="bar" id="lgBar"></div>
+  <div class="ends"><span id="lg0">--</span><span id="lg1">--</span><span id="lg2">--</span></div>
+  <div class="note" id="lgNote"></div>
+  <div class="keys">S 현장 설정 · B 화장실 실험 · F 전체화면 · 드래그 회전</div>
+</footer>
+
+<!-- 11/15 화장실 실험: 왼쪽 위 작은 창을 누르면 큰 화면과 자리를 바꾼다 -->
+<button id="mini" hidden><span><small id="miniTop">--</small><b id="miniMain">--</b></span></button>
+<section id="bCounter" class="bath-ui">
+  <div class="cap" id="bCap">--</div>
+  <div class="big"><span id="bRh">--</span><span class="unit" id="bUnit">%</span></div>
+  <div id="bStatus">--</div>
+  <div class="chips" id="bModes">
+    <button data-bmode="rh">습도</button><button data-bmode="cond">결로</button><button data-bmode="mold">곰팡이</button><button id="bStyle" title="습도 색 바꾸기 a → b → c">색 a</button>
+  </div>
+  <div class="chips" id="bRuns"></div>
+  <p class="pane" id="bPane">--</p>
+  <canvas id="bChart"></canvas>
+</section>
+<aside id="bList" class="bath-ui"></aside>
+<aside id="bSpots" class="bath-ui" hidden></aside>
+<footer id="bLegend" class="bath-ui">
+  <div class="cap" id="bLgCap">--</div>
+  <div class="bar" id="bLgBar"></div>
+  <canvas id="bLgPic" hidden></canvas>
+  <div class="ends" id="bLgEnds"><span id="bLg0">--</span><span id="bLg1" style="text-align:center">--</span><span id="bLg2" style="text-align:right">--</span></div>
+  <div class="note" id="bLgNote">--</div>
+  <div class="keys">B · 왼쪽 위 창 누르면 실시간으로 돌아감 · 드래그 회전</div>
+</footer>
+
+<section id="setup" hidden>
+  <h2>현장 설정 <small>SETUP</small></h2>
+  <p class="hint">① 스캔 고르기 ② 보드 버튼 → 바닥 클릭 (다음 보드로 넘어감) ③ 끝<br>바뀔 때마다 자동 저장 · 화면 오른쪽 = 방 +x, 위 = 방 +y · 격자 0.5 m</p>
+  <label class="row">스캔 <select id="glb"></select></label>
+  <div class="row">방 (m) <input id="rx" type="number" step="0.01"> × <input id="ry" type="number" step="0.01"> × 높이 <input id="rz" type="number" step="0.01">
+    <button id="fromScan" title="scan_fix.py가 넣은 바닥·벽 판에서 크기를 읽는다">스캔에서 읽기</button></div>
+  <div class="row">센서 높이 (m) <input id="hlo" type="number" step="0.05"></div>
+  <div id="boards"></div>
+  <div class="row"><button id="close">닫기 (S)</button><span id="saveMsg"></span></div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

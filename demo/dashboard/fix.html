@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스캔 고칠 곳</title>
+<style>
+  :root { --bg: #0b0c0e; --fg: #e8eaee; --dim: #9aa1ab; --line: #2a2e35; --mark: #ff4d4d; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; }
+  canvas { display: block; position: fixed; inset: 0; }
+  #side { position: fixed; top: 0; right: 0; bottom: 0; width: 320px; padding: 16px; box-sizing: border-box;
+          background: rgb(11 12 14 / .9); border-left: 1px solid var(--line); overflow: auto; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  p { color: var(--dim); margin: 0 0 12px; }
+  ol { padding-left: 22px; margin: 0; }
+  li { margin: 0 0 10px; }
+  li input { width: 100%; box-sizing: border-box; background: #15171b; color: var(--fg); border: 1px solid var(--line); padding: 5px 7px; font: inherit; }
+  li small { color: var(--dim); }
+  button { background: #15171b; color: var(--fg); border: 1px solid var(--line); padding: 4px 9px; font: inherit; cursor: pointer; }
+  label { display: block; margin: 0 0 12px; color: var(--dim); }
+  label input { width: 100%; }
+  #msg { color: var(--dim); min-height: 1.5em; }
+  .tag { position: fixed; transform: translate(-50%, -130%); color: #fff; background: var(--mark); font: 700 12px sans-serif;
+         padding: 1px 6px; border-radius: 9px; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="tags"></div>
+<div id="side">
+  <h1>스캔 고칠 곳 찍기</h1>
+  <p>드래그 = 돌리기, 휠 = 확대, 오른쪽 드래그 = 옮기기.<br>고칠 곳을 <b>클릭</b>하면 빨간 점이 찍힌다. 메모에 무엇이 문제인지 적는다 (예: 기둥 깨짐, 지워줘, 구멍).</p>
+  <label>위에서 자르는 높이 <b id="cutV"></b> m<input id="cut" type="range" min="0.3" max="3.2" step="0.05" value="2.7"></label>
+  <ol id="list"></ol>
+  <div id="msg"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.localClippingEnabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0c0e);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+const cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.7);  // 높이 위를 잘라 안이 보이게
+let marks = [], model;
+// fix.html?sensors : 센서(보드) 위치 찍기. 클릭한 곳의 바닥 x, y를 config.json boards에 저장 (높이는 heights.lo)
+const SENS = new URLSearchParams(location.search).has('sensors');
+let active = 'FoV-1';
+
+// three(Y 위) <-> 스캔/Blender 좌표(Z 위): bx = x, by = -z, bz = y
+const toB = p => ({ x: +p.x.toFixed(2), y: +(-p.z).toFixed(2), z: +p.y.toFixed(2) });
+const fromB = m => new THREE.Vector3(m.x, m.z, -m.y);
+
+const cfg = await (await fetch('/api/config')).json();
+try { marks = await (await fetch('marks.json', { cache: 'no-store' })).json(); } catch { marks = []; }
+const g = await new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('vendor/addons/libs/draco/gltf/'))
+  .loadAsync('/scan/' + encodeURIComponent(cfg.scan));
+g.scene.traverse(o => {
+  if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ map: o.material.map || null,
+    color: o.material.map ? 0xffffff : o.material.color, side: THREE.DoubleSide, clippingPlanes: [cut] });
+});
+model = g.scene;
+scene.add(model);
+const { x: RX, y: RY } = cfg.room;
+controls.target.set(RX / 2, 0.8, -RY / 2);
+camera.position.set(RX / 2, 9, 4);
+controls.update();
+
+const dots = new THREE.Group();
+scene.add(dots);
+function draw() {
+  dots.clear();
+  $('tags').innerHTML = '';
+  $('list').innerHTML = '';
+  marks.forEach((m, i) => {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff4d4d, depthTest: false }));
+    s.position.copy(fromB(m));
+    s.renderOrder = 9;
+    dots.add(s);
+    const t = document.createElement('div');
+    t.className = 'tag';
+    t.textContent = i + 1;
+    $('tags').append(t);
+    const li = document.createElement('li');
+    li.innerHTML = `<small>x ${m.x} · y ${m.y} · 높이 ${m.z}</small> <button>지우기</button><input placeholder="무엇이 문제인지">`;
+    li.querySelector('input').value = m.note || '';
+    li.querySelector('input').oninput = e => { m.note = e.target.value; save(); };
+    li.querySelector('button').onclick = () => { marks.splice(i, 1); draw(); save(); };
+    $('list').append(li);
+  });
+}
+let timer;
+function save() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const r = await fetch('/api/marks', { method: 'POST', body: JSON.stringify(marks) });
+    $('msg').textContent = r.ok ? `저장됨 ${new Date().toTimeString().slice(0, 8)} · ${marks.length}곳` : '저장 실패';
+  }, 300);
+}
+
+function drawS() {
+  dots.clear();
+  $('tags').innerHTML = '';
+  $('list').innerHTML = '';
+  const h = Object.values(cfg.heights)[0] ?? 1.1;
+  for (const [id, b] of Object.entries(cfg.boards)) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), new THREE.MeshBasicMaterial({ color: id === active ? 0xffb547 : 0x4d9bff, depthTest: false }));
+    s.position.copy(fromB({ x: b.x, y: b.y, z: h }));
+    s.renderOrder = 9;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, h), new THREE.MeshBasicMaterial({ color: 0x4d9bff, depthTest: false }));
+    pole.position.copy(fromB({ x: b.x, y: b.y, z: h / 2 }));
+    dots.add(s, pole);
+    const t = document.createElement('div');
+    t.className = 'tag';
+    t.style.background = id === active ? '#ffb547' : '#4d9bff';
+    t.textContent = id;
+    $('tags').append(t);
+    const li = document.createElement('li');
+    li.innerHTML = `<button>${id}${id === active ? ' ← 다음 클릭' : ''}</button> <small>x ${b.x} · y ${b.y}</small><input placeholder="위치 이름 (예: 창가 바)">`;
+    li.querySelector('button').onclick = () => { active = id; drawS(); };
+    li.querySelector('input').value = b.label || '';
+    li.querySelector('input').oninput = e => { b.label = e.target.value; saveS(); };
+    $('list').append(li);
+  }
+}
+function saveS() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const r = await fetch('/api/config', { method: 'POST', body: JSON.stringify(cfg) });
+    $('msg').textContent = r.ok ? `저장됨 ${new Date().toTimeString().slice(0, 8)} · 대시보드는 새로고침하면 반영` : '저장 실패';
+  }, 300);
+}
+if (SENS) {
+  delete cfg.glbs;
+  document.title = '센서 위치';
+  document.querySelector('#side h1').textContent = '센서 위치 찍기';
+  document.querySelector('#side p').innerHTML = '드래그 = 돌리기, 휠 = 확대, 오른쪽 드래그 = 옮기기.<br>주황 보드가 다음 차례. 보드를 붙인 곳의 <b>바닥</b>(또는 벽 바로 앞 바닥)을 클릭하면 그 보드가 옮겨지고 다음 보드로 넘어간다. 다른 보드를 고르려면 왼쪽 버튼.';
+  drawS();
+} else draw();
+
+const ray = new THREE.Raycaster(), down = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
+renderer.domElement.addEventListener('pointerup', e => {
+  if (e.button !== 0 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;  // 드래그는 클릭 아님
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
+  const hit = ray.intersectObject(model, true).find(h => h.point.y <= cut.constant);
+  if (!hit) return;
+  if (SENS) {
+    const p = toB(hit.point), ids = Object.keys(cfg.boards);
+    Object.assign(cfg.boards[active], { x: +Math.min(Math.max(p.x, 0), cfg.room.x).toFixed(2), y: +Math.min(Math.max(p.y, 0), cfg.room.y).toFixed(2) });
+    active = ids[(ids.indexOf(active) + 1) % ids.length];
+    drawS();
+    return saveS();
+  }
+  marks.push({ ...toB(hit.point), note: '' });
+  draw();
+  save();
+  $('list').lastChild.querySelector('input').focus();
+});
+
+$('cut').oninput = e => { cut.constant = +e.target.value; $('cutV').textContent = e.target.value; };
+$('cutV').textContent = $('cut').value;
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+const v = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+  [...$('tags').children].forEach((t, i) => {
+    v.copy(dots.children[SENS ? i * 2 : i].position).project(camera);
+    t.style.display = v.z < 1 ? '' : 'none';
+    t.style.left = (v.x + 1) / 2 * innerWidth + 'px';
+    t.style.top = (1 - v.y) / 2 * innerHeight + 'px';
+  });
+});
+</script>
+</body>
+</html>

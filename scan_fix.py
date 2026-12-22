@@ -13,7 +13,7 @@ Steps (all measured from the scan itself, so a re-scan just needs a re-run):
   7. fill: plain floor / wall / ceiling panels just behind the scan so holes don't show through
 Prints the measured room size as JSON (for config.json "room").
 """
-import json, math, sys
+import json, math, os, sys
 from pathlib import Path
 
 import bmesh
@@ -28,6 +28,8 @@ MARGIN = 0.06       # keep wall/floor surfaces that sit a few cm outside the fit
 MIN_ISLAND = 0.01   # m2; smaller disconnected pieces are scan specks (0.1 also ate real wall patches)
 FILL_GAP = 0.03     # fill panels sit this far outside the room surfaces
 FILL = {"floor": "#5d5f62", "wall": "#3d3f42", "ceiling": "#c9c9c6"}  # sRGB, close to the photos
+if os.environ.get("FILL"):  # 예: FILL=floor:#d9d4ca,wall:#d6cbb5,ceiling:#eeeeea (현장 영상에서 고른 색)
+    FILL.update(kv.split(":") for kv in os.environ["FILL"].split(","))
 
 
 def meshes():
@@ -101,6 +103,14 @@ def plane(axis, sign, side):
 floor, ceil = plane(2, +1, -1), plane(2, -1, +1)
 x0, x1 = plane(0, +1, -1), plane(0, -1, +1)
 y0, y1 = plane(1, +1, -1), plane(1, -1, +1)
+fl = (N[:, 2] > 0.9) & (np.abs(C[:, 2] - floor) < 0.1)
+q = lambda a, p: float(np.percentile(C[fl, a], p))
+print("PLANES", [round(v, 2) for v in (x0, x1, y0, y1)], "FLOOR_EXTENT", [round(q(a, p), 2) for a in (0, 1) for p in (0.5, 99.5)])
+# 트인 공간(로비): BOUNDS=x (또는 y, xy) 축은 벽 평면 대신 바닥이 찍힌 범위로 자른다
+if "x" in os.environ.get("BOUNDS", ""):
+    x0, x1 = q(0, 0.5), q(0, 99.5)
+if "y" in os.environ.get("BOUNDS", ""):
+    y0, y1 = q(1, 0.5), q(1, 99.5)
 
 # ---- 4. crop ----
 lo = np.array([x0, y0, floor]) - MARGIN
